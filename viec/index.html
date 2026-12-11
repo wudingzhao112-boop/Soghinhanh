@@ -556,7 +556,7 @@ function goalCard(g){
   </article>`;
 }
 function renderGoals(){
-  if(!S.goals.length)return empty("target","Đặt mục tiêu 60, 70, 80 ngày, hoặc lập danh sách đồ cần mua cho nhà để app tự cộng tiền.","Thêm mục tiêu","newgoal");
+  if(!S.goals.length)return empty("target","Đặt mục tiêu 60, 70, 80 ngày, hoặc lập Mục chi (món cần mua, số lượng, đơn giá) để app tự cộng tiền.","Thêm mục tiêu","newgoal");
   const act=S.goals.filter(g=>!goalEnded(g)),old=S.goals.filter(g=>goalEnded(g));
   return `<div class="list" style="margin-top:8px">${act.map(goalCard).join("")}</div>${old.length?`<div class="grp">Đã kết thúc</div><div class="list">${old.map(goalCard).join("")}</div>`:""}`;
 }
@@ -782,7 +782,7 @@ function goalSheet(g){
   const isNew=!g,d={title:"",start:TODAY(),days:60,why:"",steps:[],kind:"days",budget:0,due:"",...(g?JSON.parse(JSON.stringify(g)):{})};
   const preset=[30,60,70,80,90,100];let useCanho=false;
   openSheet(`<div class="sh-top"><h2>${isNew?"Thêm mục tiêu":"Sửa mục tiêu"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
-    ${isNew?`<div class="kindsw" id="gKind" style="margin-top:8px"><button class="chip" data-k="days">${I("target")}Theo số ngày</button><button class="chip" data-k="buy">${I("cart")}Mua đồ cho nhà</button></div>`:""}
+    ${isNew?`<div class="kindsw" id="gKind" style="margin-top:8px"><button class="chip" data-k="days">${I("target")}Theo số ngày</button><button class="chip" data-k="buy">${I("cart")}Mục chi</button></div>`:""}
     <div class="lbl">Mục tiêu</div>
     <input class="inp" id="gTitle" value="${esc(d.title)}" placeholder="Ví dụ: Giảm 5 kg, đọc xong 6 cuốn sách">
     <div class="errmsg" id="eG" hidden>Ghi tên mục tiêu trước đã.</div>
@@ -812,7 +812,7 @@ function goalSheet(g){
     $("#gDays").addEventListener("click",e=>{const c=e.target.closest("[data-n]");if(!c)return;$("#gN").value=c.dataset.n;paint()});
     $("#gN").addEventListener("input",paint);$("#gStart").addEventListener("change",paint);
     const paintKind=()=>{const b=d.kind==="buy";$("#buyF").hidden=!b;$("#dayF").hidden=b;root.querySelectorAll("#gKind [data-k]").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.k===d.kind)));
-      $("#gTitle").placeholder=b?"Ví dụ: Mua đồ cho căn hộ mới":"Ví dụ: Giảm 5 kg, đọc xong 6 cuốn sách";$("#gSave").lastChild.textContent=b?"Lưu danh sách":"Lưu mục tiêu"};
+      $("#gTitle").placeholder=b?"Ví dụ: Chi mua đồ căn hộ mới":"Ví dụ: Giảm 5 kg, đọc xong 6 cuốn sách";$("#gSave").lastChild.textContent=b?"Lưu mục chi":"Lưu mục tiêu"};
     if($("#gKind"))$("#gKind").addEventListener("click",e=>{const c=e.target.closest("[data-k]");if(!c)return;d.kind=c.dataset.k;paintKind()});
     const bh=()=>{const v=parseMoney($("#gBudget").value);$("#gBHint").textContent=v?"= "+vnd(v):""};$("#gBudget").addEventListener("input",bh);bh();
     if($("#gCanho"))$("#gCanho").addEventListener("click",e=>{useCanho=!useCanho;e.currentTarget.setAttribute("aria-checked",useCanho);if(useCanho&&!$("#gTitle").value.trim())$("#gTitle").value="Mua đồ căn hộ mới"});
@@ -822,7 +822,7 @@ function goalSheet(g){
         const o={title,kind:"buy",budget:parseMoney($("#gBudget").value),due:$("#gDue").value||"",updatedAt:Date.now()};
         if(isNew){const items=useCanho?CANHO.map(([group,name,qty,unit,later,note])=>({id:uid(),group,name,qty,unit,later:!!later,note,price:0,bought:false})):[];
           const ng={id:uid(),createdAt:Date.now(),items,...o};S.goals.push(ng);if(items[0])S.openG.add(ng.id+"|"+items[0].group)}else Object.assign(g,o);
-        save();closeSheet();S.tab="goals";render();toast(isNew?(useCanho?`Đã tạo danh sách ${CANHO.length} món`:"Đã tạo danh sách mua"):"Đã lưu");
+        save();closeSheet();S.tab="goals";render();toast(isNew?(useCanho?`Đã tạo danh sách ${CANHO.length} món`:"Đã tạo mục chi"):"Đã lưu");
         if(isNew&&!useCanho){const ng=S.goals[S.goals.length-1];setTimeout(()=>itemSheet(ng),250)}
         return}
       const n=Math.max(1,Math.min(1000,parseInt($("#gN").value)||60));
