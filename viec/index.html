@@ -101,6 +101,10 @@ h1{font-size:20px;line-height:1.25;margin:0;font-weight:700}
 .meta .lt{color:var(--bad);font-weight:600}
 .bar{height:4px;border-radius:4px;background:var(--line);overflow:hidden;width:56px;display:inline-block}
 .bar i{display:block;height:100%;background:var(--primary)}
+.drag{width:36px;height:36px;margin:-4px -4px 0 -4px;display:grid;place-items:center;color:var(--muted);flex:none;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.drag svg.i{width:18px;height:18px}
+.task.dragging{position:relative;z-index:10;box-shadow:0 10px 28px rgba(0,0,0,.18);border-color:var(--line-2);cursor:grabbing}
+body.dragon{-webkit-user-select:none;user-select:none;overflow:hidden}
 .chev{width:36px;height:36px;margin:-4px -6px 0 0;display:grid;place-items:center;color:var(--muted);flex:none;transition:transform .15s}
 .task.open .chev{transform:rotate(180deg)}
 .tdet{margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
@@ -253,6 +257,7 @@ const P={
   repeat:'<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
   down:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
@@ -303,6 +308,7 @@ if(!S.tasks.length&&!S.habits.length&&!S.goals.length&&!localStorage.getItem(LS+
 
 /* ---------- tính toán ---------- */
 const openTasks=()=>S.tasks.filter(t=>!t.done);
+const sortList=a=>a.some(x=>x.order!=null)?a.sort((x,y)=>((x.order??1e15)-(y.order??1e15))||byTime(x,y)):a.sort(byTime);
 const byTime=(a,b)=>(b.important-a.important)||((a.time||"99")<(b.time||"99")?-1:(a.time||"99")>(b.time||"99")?1:0)||(a.createdAt-b.createdAt);
 const habitsOn=k=>S.habits.filter(h=>(h.days||[0,1,2,3,4,5,6]).includes(dOf(k).getDay()));
 function streak(h){
@@ -332,7 +338,7 @@ const repeatText=t=>!t.repeat?"":t.repeat.type==="week"?`Hằng tuần ${WS[dOf(
 function completeTask(t){
   t.done=true;t.doneAt=Date.now();S.open.delete(t.id);
   let nx=null;
-  if(t.repeat&&t.date){nx={...JSON.parse(JSON.stringify(t)),id:uid(),date:nextDate(t),done:false,doneAt:null,createdAt:Date.now()};nx.steps.forEach(s=>s.done=false);S.tasks.push(nx)}
+  if(t.repeat&&t.date){nx={...JSON.parse(JSON.stringify(t)),order:null,id:uid(),date:nextDate(t),done:false,doneAt:null,createdAt:Date.now()};nx.steps.forEach(s=>s.done=false);S.tasks.push(nx)}
   save();render();
   toast(nx?`Xong. Lần tới: ${dayLabel(nx.date).toLowerCase()}`:"Xong: "+t.title,()=>{t.done=false;t.doneAt=null;if(nx)S.tasks.splice(S.tasks.indexOf(nx),1);save();render()});
 }
@@ -353,6 +359,7 @@ function taskCard(t,{late=false}={}){
     <div class="trow">
       <button class="ck" role="checkbox" aria-checked="${!!t.done}" data-act="done" aria-label="Đánh dấu xong"><span>${I("check")}</span></button>
       <div class="tmain" data-act="toggle"><div class="ttl">${esc(t.title)}</div>${meta.length?`<div class="meta">${meta.join("")}</div>`:""}</div>
+      ${t.done?"":`<span class="drag" data-drag aria-label="Giữ và kéo để đổi thứ tự" title="Kéo để đổi thứ tự">${I("grip")}</span>`}
       <button class="chev" data-act="toggle" aria-label="${open?"Thu gọn":"Xem chi tiết"}">${I("chev")}</button>
     </div>
     ${open?`<div class="tdet">
@@ -387,7 +394,7 @@ function habitsBlock(k){
 function renderToday(){
   const t=TODAY(),late=openTasks().filter(x=>x.date&&x.date<t).sort((a,b)=>a.date.localeCompare(b.date));
   const today=S.tasks.filter(x=>x.date===t);
-  const open=today.filter(x=>!x.done).sort(byTime),done=today.filter(x=>x.done);
+  const open=sortList(today.filter(x=>!x.done)),done=today.filter(x=>x.done);
   const tm=openTasks().filter(x=>x.date===addDays(t,1)).length;
   let h=`<p class="sum">${today.length?`Hôm nay xong <strong>${done.length}/${today.length}</strong> việc`:"Hôm nay chưa có việc nào"}${late.length?` · <strong style="color:var(--bad)">${late.length} việc trễ</strong>`:""}</p>`;
   if(new Date().getHours()>=17&&!tm)h+=`<section class="card nudge"><div class="h">Lên việc cho ngày mai</div><p>Ngày mai chưa có việc nào. Ghi ra bây giờ để sáng mai không quên.</p><div class="acts"><button class="btn2" data-act="addtomorrow">${I("plus")}Thêm việc ngày mai</button></div></section>`;
@@ -411,7 +418,7 @@ function backupNag(){
 }
 function renderTomorrow(){
   const k=addDays(TODAY(),1),list=S.tasks.filter(x=>x.date===k);
-  const open=list.filter(x=>!x.done).sort(byTime),done=list.filter(x=>x.done);
+  const open=sortList(list.filter(x=>!x.done)),done=list.filter(x=>x.done);
   const hs=habitsOn(k);
   let h=`<p class="sum">${WD[dOf(k).getDay()]}, ${dm(k)}${open.length?` · <strong>${open.length}</strong> việc`:""}</p>`;
   h+=open.length?`<div class="list" style="margin-top:12px">${open.map(x=>taskCard(x)).join("")}</div>`:empty("sun","Chưa có việc nào cho ngày mai. Ghi ra tối nay để sáng mai làm luôn.","Thêm việc ngày mai","addtomorrow");
@@ -424,7 +431,7 @@ function renderUpcoming(){
   if(!list.length)return empty("cal","Chưa có việc nào sau ngày mai. Việc cần làm trong tuần tới, tháng tới cứ ghi vào đây.","Thêm việc sắp tới","addupcoming");
   const groups={};list.forEach(x=>{(groups[x.date||"~"]=groups[x.date||"~"]||[]).push(x)});
   return Object.keys(groups).sort().map(d=>{const n=d==="~"?null:diff(TODAY(),d);
-    return `<div class="grp">${d==="~"?"Chưa định ngày":dayLabel(d)} <small>${n?"còn "+n+" ngày":""}</small></div><div class="list">${groups[d].sort(byTime).map(x=>taskCard(x)).join("")}</div>`}).join("");
+    return `<div class="grp">${d==="~"?"Chưa định ngày":dayLabel(d)} <small>${n?"còn "+n+" ngày":""}</small></div><div class="list">${sortList(groups[d]).map(x=>taskCard(x)).join("")}</div>`}).join("");
 }
 function goalCard(g){
   const x=goalInfo(g),t=TODAY(),checks=new Set(g.checks||[]);
@@ -495,6 +502,39 @@ $("#main").addEventListener("click",e=>{
   else if(a==="addtomorrow")taskSheet(null,{date:addDays(TODAY(),1)});
   else if(a==="addupcoming")taskSheet(null,{date:addDays(TODAY(),2)});
 });
+
+/* ---------- kéo thả đổi thứ tự ---------- */
+(()=>{
+  let drag=null;
+  $("#main").addEventListener("pointerdown",e=>{
+    const h=e.target.closest("[data-drag]");if(!h)return;
+    const card=h.closest(".task"),list=card.parentElement;if(!list.classList.contains("list"))return;
+    e.preventDefault();h.setPointerCapture(e.pointerId);
+    drag={card,list,h,y0:e.clientY,top0:card.getBoundingClientRect().top,tr:0,moved:false};
+    card.classList.add("dragging");document.body.classList.add("dragon");
+  });
+  $("#main").addEventListener("pointermove",e=>{
+    if(!drag)return;e.preventDefault();
+    const {card,list}=drag;drag.moved=true;
+    const sibs=[...list.children].filter(c=>c!==card);
+    let before=null;for(const c of sibs){const r=c.getBoundingClientRect();if(e.clientY<r.top+r.height/2){before=c;break}}
+    if(before!==card.nextElementSibling||(!before&&list.lastElementChild!==card))list.insertBefore(card,before);
+    const natural=card.getBoundingClientRect().top-drag.tr;
+    drag.tr=(e.clientY-drag.y0)-(natural-drag.top0);card.style.transform=`translateY(${drag.tr}px)`;
+    /* cuộn trang khi kéo sát mép */
+    if(e.clientY<80)window.scrollBy(0,-8);else if(e.clientY>innerHeight-80)window.scrollBy(0,8);
+  });
+  const end=()=>{
+    if(!drag)return;const {card,list,moved}=drag;drag=null;
+    card.classList.remove("dragging");card.style.transform="";document.body.classList.remove("dragon");
+    if(!moved)return;
+    const ids=[...list.querySelectorAll(":scope > .task")].map(c=>c.dataset.id);
+    const old=ids.map(id=>findT(id).order);
+    ids.forEach((id,i)=>findT(id).order=i);save();render();
+    toast("Đã đổi thứ tự",()=>{ids.forEach((id,i)=>findT(id).order=old[i]);save();render()});
+  };
+  $("#main").addEventListener("pointerup",end);$("#main").addEventListener("pointercancel",end);
+})();
 
 /* ---------- ngăn soạn chung ---------- */
 let lastFocus=null;
