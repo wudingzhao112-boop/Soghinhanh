@@ -162,6 +162,33 @@ body.dragon{-webkit-user-select:none;user-select:none;overflow:hidden}
 .gmini .nm{flex:1;min-width:0;font-weight:500}
 .gmini .tm{font-size:13px;color:var(--goal);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 
+.gico.buy{background:var(--imp-soft);color:var(--imp)}
+.money{display:flex;gap:12px;margin-top:12px}
+.money div{flex:1;min-width:0}
+.money strong{display:block;font-size:20px;line-height:1.25;font-variant-numeric:tabular-nums;white-space:nowrap}
+.money span{font-size:12px;color:var(--text-2)}
+.budget{margin-top:10px;font-size:13px;color:var(--text-2);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.budget .bar{width:100%;height:6px;margin-top:2px}
+.budget .over{color:var(--bad);font-weight:600;display:inline-flex;gap:4px;align-items:center}
+.budget .over svg.i{width:14px;height:14px}
+.bgrp{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;border-top:1px solid var(--line);padding:4px 0;text-align:left}
+.bgrp .nm{flex:1;min-width:0;font-weight:600;font-size:14px}
+.bgrp .nm small{display:block;font-weight:400;color:var(--text-2);font-size:12px}
+.bgrp .am{font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bgrp svg.i{width:18px;height:18px;color:var(--muted);transition:transform .15s}
+.bgrp[aria-expanded="true"] svg.i{transform:rotate(180deg)}
+.item{display:flex;align-items:flex-start;gap:8px;min-height:48px;padding:2px 0}
+.item .ck{margin:-2px 0 -2px -8px;width:40px;height:40px}
+.item .ib{flex:1;min-width:0;padding-top:6px;cursor:pointer}
+.item .ib div{word-break:break-word;font-size:14px}
+.item .ib small{display:block;font-size:12px;color:var(--text-2)}
+.item .ib small.np{color:var(--muted)}
+.item .am{padding-top:6px;font-size:13px;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.item.done .ib div{text-decoration:line-through;color:var(--muted)}
+.item.done .am{color:var(--muted);font-weight:500}
+.later{font-size:11px;font-weight:600;color:var(--text-2);border:1px solid var(--line-2);border-radius:999px;padding:0 6px;margin-left:4px;white-space:nowrap}
+.kindsw{display:flex;gap:6px}
+.kindsw .chip{flex:1;justify-content:center}
 .nudge{margin-top:12px;padding:14px;border-left:3px solid var(--primary)}
 .nudge .h{font-weight:600}
 .nudge p{margin:4px 0 0;font-size:14px;color:var(--text-2)}
@@ -258,6 +285,7 @@ const P={
   sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   moon:'<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
   grip:'<circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/>',
+  cart:'<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
   more:'<circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/>',
   x:'<path d="M18 6 6 18M6 6l12 12"/>',
   down:'<path d="M12 3v12M7 10l5 5 5-5M5 21h14"/>',
@@ -290,7 +318,7 @@ function dayLabel(k){
 
 /* ---------- dữ liệu ---------- */
 const LS="viec-can-lam";
-const S={tasks:[],habits:[],goals:[],tab:"today",open:new Set(),showDone:false};
+const S={tasks:[],habits:[],goals:[],tab:"today",open:new Set(),openG:new Set(),showDone:false};
 function load(){try{const d=JSON.parse(localStorage.getItem(LS)||"null");if(d){S.tasks=d.tasks||[];S.habits=d.habits||[];S.goals=d.goals||[]}}catch(_){}}
 function save(){try{localStorage.setItem(LS,JSON.stringify({v:1,tasks:S.tasks,habits:S.habits,goals:S.goals}))}catch(_){toast("Máy hết chỗ lưu, hãy sao lưu và xoá bớt việc cũ.")}}
 load();
@@ -377,7 +405,7 @@ function empty(icon,text,btn,act){return `<div class="empty"><div class="big">${
 
 function habitsBlock(k){
   const hs=habitsOn(k).sort((a,b)=>(a.time||"99").localeCompare(b.time||"99"));
-  const gs=S.goals.filter(g=>{const x=goalInfo(g);return !x.ended&&!x.notStarted});
+  const gs=S.goals.filter(g=>{if(isBuy(g))return false;const x=goalInfo(g);return !x.ended&&!x.notStarted});
   if(!hs.length&&!gs.length)return `<div class="grp">Việc mỗi ngày<span class="sp"></span><button class="linkbtn" data-act="newhabit">${I("plus")}Thêm</button></div>
     <div class="card" style="padding:14px;font-size:14px;color:var(--text-2)">Thêm những việc lặp lại như uống thuốc, đọc sách. Mỗi ngày tích một lần, app đếm chuỗi ngày liền.</div>`;
   const doneH=hs.filter(h=>(h.done||[]).includes(k)).length;
@@ -433,7 +461,84 @@ function renderUpcoming(){
   return Object.keys(groups).sort().map(d=>{const n=d==="~"?null:diff(TODAY(),d);
     return `<div class="grp">${d==="~"?"Chưa định ngày":dayLabel(d)} <small>${n?"còn "+n+" ngày":""}</small></div><div class="list">${sortList(groups[d]).map(x=>taskCard(x)).join("")}</div>`}).join("");
 }
+/* ---------- mục tiêu mua đồ ---------- */
+const CANHO=[["Điện & chiếu sáng","Đèn LED âm trần / ốp trần phòng khách",6,"cái",0,""],["Điện & chiếu sáng","Đèn ốp trần phòng ngủ",2,"cái",0,"Mỗi phòng ngủ 1 cái"],["Điện & chiếu sáng","Đèn bếp + đèn hắt tủ bếp",3,"cái",0,""],["Điện & chiếu sáng","Đèn nhà vệ sinh (chống ẩm)",1,"cái",0,""],["Điện & chiếu sáng","Đèn ban công / lô gia",1,"cái",0,""],["Điện & chiếu sáng","Đèn gương nhà vệ sinh",1,"cái",1,""],["Điện & chiếu sáng","Công tắc, ổ cắm bổ sung / thay mặt",10,"cái",0,"Kiểm tra số lượng thực tế"],["Điện & chiếu sáng","Ổ cắm kéo dài (ổ điện nối)",3,"cái",0,""],["Điện & chiếu sáng","Aptomat chống giật (ELCB) cho bình nóng lạnh",1,"cái",0,"An toàn khi tắm"],["Điện & chiếu sáng","Dây điện, ống luồn, phụ kiện đi dây",1,"bộ",0,""],["Điện & chiếu sáng","Bóng đèn dự phòng",4,"cái",1,""],["Nước & thiết bị vệ sinh còn thiếu","Chậu rửa mặt (lavabo) + tủ/chân chậu",1,"bộ",0,"Nếu CĐT chưa giao"],["Nước & thiết bị vệ sinh còn thiếu","Vòi lavabo nóng lạnh",1,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Sen tắm nóng lạnh",1,"bộ",0,""],["Nước & thiết bị vệ sinh còn thiếu","Bình nóng lạnh 20–30 lít",1,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Gương nhà vệ sinh",1,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Vòi xịt vệ sinh",1,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Kệ để đồ / kệ góc nhà tắm",2,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Móc treo khăn, thanh vắt khăn",1,"bộ",0,""],["Nước & thiết bị vệ sinh còn thiếu","Lô giấy vệ sinh",1,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Vách kính / rèm tắm",1,"bộ",1,"Ngăn nước văng ra ngoài"],["Nước & thiết bị vệ sinh còn thiếu","Thảm chùi chân chống trơn",2,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Máy lọc nước",1,"cái",1,""],["Nước & thiết bị vệ sinh còn thiếu","Vòi nước ban công (giặt, tưới cây)",1,"cái",0,""],["Nước & thiết bị vệ sinh còn thiếu","Van khóa, dây cấp nước, ống thoát máy giặt",1,"bộ",0,""],["Bếp","Tủ bếp trên + dưới",1,"bộ",0,"Đo theo mét dài"],["Bếp","Mặt đá bếp",1,"bộ",0,""],["Bếp","Chậu rửa bát (1–2 hố)",1,"cái",0,""],["Bếp","Vòi rửa bát nóng lạnh",1,"cái",0,""],["Bếp","Bếp từ / bếp ga đôi",1,"cái",0,""],["Bếp","Máy hút mùi",1,"cái",0,""],["Bếp","Nồi cơm điện",1,"cái",0,""],["Bếp","Bộ nồi chảo",1,"bộ",0,""],["Bếp","Bát đĩa, đũa thìa, cốc",1,"bộ",0,""],["Bếp","Dao, thớt, kéo, dụng cụ nấu",1,"bộ",0,""],["Bếp","Ấm siêu tốc",1,"cái",0,""],["Bếp","Lò vi sóng / nồi chiên không dầu",1,"cái",1,""],["Bếp","Giá úp bát, kệ gia vị",1,"bộ",0,""],["Bếp","Thùng rác bếp",1,"cái",0,""],["Bếp","Bàn ăn + ghế (4 ghế)",1,"bộ",0,""],["Điện lạnh & điện gia dụng","Điều hòa phòng khách (12.000 BTU)",1,"cái",0,"Gồm công lắp + ống đồng"],["Điện lạnh & điện gia dụng","Điều hòa phòng ngủ (9.000 BTU)",2,"cái",1,"Có thể mua 1 trước"],["Điện lạnh & điện gia dụng","Tủ lạnh",1,"cái",0,""],["Điện lạnh & điện gia dụng","Máy giặt",1,"cái",0,""],["Điện lạnh & điện gia dụng","Tivi",1,"cái",1,""],["Điện lạnh & điện gia dụng","Quạt cây / quạt trần",2,"cái",0,""],["Điện lạnh & điện gia dụng","Bàn là",1,"cái",1,""],["Điện lạnh & điện gia dụng","Máy hút bụi",1,"cái",1,""],["Điện lạnh & điện gia dụng","Wifi / modem + lắp mạng",1,"gói",0,""],["Điện lạnh & điện gia dụng","Khóa cửa điện tử / khóa cửa chính",1,"cái",1,""],["Điện lạnh & điện gia dụng","Camera an ninh",1,"cái",1,""],["Nội thất phòng khách","Sofa",1,"bộ",0,""],["Nội thất phòng khách","Bàn trà",1,"cái",0,""],["Nội thất phòng khách","Kệ tivi",1,"cái",1,""],["Nội thất phòng khách","Tủ giày / kệ để giày",1,"cái",0,""],["Nội thất phòng khách","Thảm trải sàn",1,"cái",1,""],["Nội thất phòng khách","Kệ trang trí / giá sách",1,"cái",1,""],["Nội thất phòng khách","Tranh, đồng hồ treo tường",1,"bộ",1,""],["Phòng ngủ","Giường ngủ (phòng ngủ chính)",1,"cái",0,"1m6 – 1m8"],["Phòng ngủ","Giường ngủ (phòng ngủ 2)",1,"cái",0,"1m2 – 1m4"],["Phòng ngủ","Đệm",2,"cái",0,""],["Phòng ngủ","Chăn, ga, gối",2,"bộ",0,""],["Phòng ngủ","Tủ quần áo",2,"cái",0,""],["Phòng ngủ","Tab đầu giường",2,"cái",1,""],["Phòng ngủ","Bàn trang điểm",1,"cái",1,""],["Phòng ngủ","Bàn học / bàn làm việc + ghế",1,"bộ",1,""],["Phòng ngủ","Móc, mắc treo quần áo",1,"bộ",0,""],["Rèm cửa","Rèm phòng khách",1,"bộ",0,"Đo kích thước cửa"],["Rèm cửa","Rèm phòng ngủ (vải cản nắng)",2,"bộ",0,""],["Rèm cửa","Rèm / lưới chống muỗi ban công",1,"bộ",1,""],["Rèm cửa","Thanh ray / thanh treo rèm",4,"bộ",0,"Nếu rèm chưa kèm"],["Sàn, tường & sơn (nếu cần)","Sàn gỗ công nghiệp / gạch lát (m²)",50,"m²",1,"Chỉ khi sàn chưa hoàn thiện"],["Sàn, tường & sơn (nếu cần)","Len chân tường (mét dài)",40,"m",1,""],["Sàn, tường & sơn (nếu cần)","Sơn tường (thùng)",3,"thùng",1,"Nếu muốn đổi màu"],["Sàn, tường & sơn (nếu cần)","Giấy dán tường",1,"cuộn",1,""],["Sàn, tường & sơn (nếu cần)","Cửa phòng ngủ / cửa WC (nếu thiếu)",3,"cái",1,"Kiểm tra lúc nhận nhà"],["Sàn, tường & sơn (nếu cần)","Công thợ lắp đặt, sửa chữa",1,"gói",0,""],["Ban công / lô gia","Giàn phơi quần áo thông minh",1,"bộ",0,""],["Ban công / lô gia","Lưới an toàn ban công",1,"bộ",0,"Nhà có trẻ nhỏ nên làm ngay"],["Ban công / lô gia","Kệ để đồ / tủ máy giặt",1,"cái",1,""],["Ban công / lô gia","Chậu cây",2,"cái",1,""],["Đồ dùng nhỏ & vệ sinh","Thùng rác các phòng",3,"cái",0,""],["Đồ dùng nhỏ & vệ sinh","Chổi, cây lau nhà, xô",1,"bộ",0,""],["Đồ dùng nhỏ & vệ sinh","Móc dán tường, đinh, keo",1,"bộ",0,""],["Đồ dùng nhỏ & vệ sinh","Bộ dụng cụ sửa chữa (búa, tua vít, khoan)",1,"bộ",1,""],["Đồ dùng nhỏ & vệ sinh","Thảm chùi chân cửa chính",1,"cái",0,""],["Đồ dùng nhỏ & vệ sinh","Bình chữa cháy mini",1,"cái",0,""],["Đồ dùng nhỏ & vệ sinh","Hộp sơ cứu",1,"cái",1,""],["Đồ dùng nhỏ & vệ sinh","Giỏ đựng quần áo bẩn",1,"cái",0,""],["Đồ dùng nhỏ & vệ sinh","Hộp, thùng đựng đồ",4,"cái",1,""],["Đồ dùng nhỏ & vệ sinh","Chi phí dọn vệ sinh trước khi vào ở",1,"gói",0,""]];
+const vnd=n=>Math.round(n||0).toLocaleString("vi-VN")+" đ";
+const shortVnd=n=>{n=Math.round(n||0);const a=Math.abs(n);if(a>=1e9)return (n/1e9).toLocaleString("vi-VN",{maximumFractionDigits:2})+" tỷ";if(a>=1e6)return (n/1e6).toLocaleString("vi-VN",{maximumFractionDigits:1})+" tr";if(a>=1e3)return Math.round(n/1e3).toLocaleString("vi-VN")+"k";return n+" đ"};
+function parseMoney(v){
+  v=String(v||"").toLowerCase().trim();if(!v)return 0;
+  const m=v.match(/^([\d.,\s]+)\s*(tỷ|ty|tr|triệu|trieu|m|k|nghìn|ngàn|ngan|nghin)?/);if(!m)return 0;
+  const u=m[2]||"";let num=m[1].replace(/\s/g,"");
+  if(u){num=parseFloat(num.replace(/\./g,"").replace(",","."))||0;return Math.round(num*(/^t[ỷy]/.test(u)?1e9:/^(tr|tri|m)/.test(u)?1e6:1e3))}
+  return parseInt(num.replace(/[.,]/g,""))||0;
+}
+const isBuy=g=>g.kind==="buy";
+function buyInfo(g){
+  let total=0,spent=0,nb=0,np=0;(g.items||[]).forEach(it=>{const a=(it.qty||0)*(it.price||0);total+=a;if(it.price)np++;if(it.bought){spent+=a;nb++}});
+  return {total,spent,left:total-spent,n:(g.items||[]).length,nb,np};
+}
+const goalEnded=g=>isBuy(g)?((g.items||[]).length>0&&(g.items||[]).every(i=>i.bought)):goalInfo(g).ended;
+function itemRow(it){
+  const a=(it.qty||0)*(it.price||0);
+  return `<div class="item${it.bought?" done":""}" data-iid="${it.id}">
+    <button class="ck sq" role="checkbox" aria-checked="${!!it.bought}" data-act="ibought" aria-label="Đã mua ${esc(it.name)}"><span>${I("check")}</span></button>
+    <div class="ib" data-act="iedit"><div>${esc(it.name)}${it.later?`<span class="later">Mua sau</span>`:""}</div>
+    ${it.price?`<small>${it.qty} ${esc(it.unit||"")} × ${vnd(it.price)}</small>`:`<small class="np">${it.qty} ${esc(it.unit||"")} · chưa có giá, bấm để nhập</small>`}</div>
+    <div class="am">${it.price?shortVnd(a):""}</div></div>`;
+}
+function buyCard(g){
+  const x=buyInfo(g),items=g.items||[];
+  const groups=[];items.forEach(it=>{const k=it.group||"";let gr=groups.find(z=>z.k===k);if(!gr)groups.push(gr={k,items:[]});gr.items.push(it)});
+  const single=groups.length===1&&!groups[0].k;
+  const body=!items.length?`<p class="ptext" style="margin:12px 0 0">Chưa có món nào. Bấm "Thêm món" để ghi tên, số lượng và giá.</p>`:single?`<div style="margin-top:8px;border-top:1px solid var(--line);padding-top:4px">${items.map(itemRow).join("")}</div>`:
+    groups.map(gr=>{const key=g.id+"|"+gr.k,open=S.openG.has(key);let t=0,nb=0;gr.items.forEach(i=>{t+=(i.qty||0)*(i.price||0);if(i.bought)nb++});
+      return `<button class="bgrp" data-act="bgrp" data-key="${esc(key)}" aria-expanded="${open}"><span class="nm">${esc(gr.k||"Khác")}<small>Đã mua ${nb}/${gr.items.length} món</small></span><span class="am">${t?shortVnd(t):""}</span>${I("chev")}</button>${open?gr.items.map(itemRow).join(""):""}`}).join("");
+  let bud="";
+  if(g.budget){const r=x.total/g.budget,over=x.total-g.budget;
+    bud=`<div class="budget"><span>Ngân sách ${shortVnd(g.budget)}</span>·${over>0?`<span class="over">${I("alert")}Vượt ${shortVnd(over)}</span>`:`<span>còn dư ${shortVnd(-over)}</span>`}<span class="bar"><i style="width:${Math.min(100,Math.round(r*100))}%;${over>0?"background:var(--bad)":""}"></i></span></div>`}
+  return `<article class="card goal" data-gid="${g.id}">
+    <div class="gh"><div class="gico buy">${I("cart")}</div><div class="gt"><div class="ttl">${esc(g.title)}</div>
+      <div class="gday">Đã mua <b style="color:var(--imp)">${x.nb}/${x.n}</b> món${g.due?` · hạn ${dm(g.due)}${g.due>=TODAY()?` (còn ${diff(TODAY(),g.due)} ngày)`:""}`:""}</div></div>
+      <button class="chev" data-act="gedit" aria-label="Sửa mục tiêu" style="transform:none">${I("edit")}</button></div>
+    <div class="money"><div><strong>${shortVnd(x.total)}</strong><span>tổng cần chi</span></div><div><strong>${shortVnd(x.spent)}</strong><span>đã chi</span></div><div><strong>${shortVnd(x.left)}</strong><span>còn phải chi</span></div></div>
+    ${bud}
+    ${x.n&&x.np<x.n?`<div class="hint">${x.n-x.np} món chưa có giá nên chưa tính vào tổng.</div>`:""}
+    ${body}
+    <div class="acts"><button class="btn2" data-act="iadd">${I("plus")}Thêm món</button></div>
+  </article>`;
+}
+function itemSheet(g,it){
+  const isNew=!it,d={name:"",qty:1,unit:"",price:0,group:"",note:"",later:false,...(it||{})};
+  const groups=[...new Set((g.items||[]).map(i=>i.group).filter(Boolean))];
+  openSheet(`<div class="sh-top"><h2>${isNew?"Thêm món":"Sửa món"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
+    <div class="lbl">Tên sản phẩm</div>
+    <input class="inp" id="iName" value="${esc(d.name)}" placeholder="Ví dụ: Tủ lạnh 2 cánh">
+    <div class="errmsg" id="eI" hidden>Ghi tên món trước đã.</div>
+    <div class="row2" style="margin-top:12px"><div style="flex:1"><div class="lbl" style="margin-top:0">Số lượng</div><input class="inp" id="iQty" type="number" inputmode="decimal" min="0" value="${d.qty}"></div>
+      <div style="flex:1"><div class="lbl" style="margin-top:0">Đơn vị</div><input class="inp" id="iUnit" value="${esc(d.unit)}" placeholder="cái, bộ, m²"></div></div>
+    <div class="lbl">Đơn giá</div>
+    <input class="inp" id="iPrice" inputmode="decimal" value="${d.price?d.price.toLocaleString("vi-VN"):""}" placeholder="Ví dụ: 1.500.000 hoặc 1,5tr hoặc 500k">
+    <div class="hint" id="iSum"></div>
+    ${groups.length||!isNew?`<div class="lbl">Nhóm</div><input class="inp" id="iGroup" list="iGroups" value="${esc(d.group)}" placeholder="Ví dụ: Bếp"><datalist id="iGroups">${groups.map(x=>`<option value="${esc(x)}">`).join("")}</datalist>`:""}
+    <button class="toggle" id="iLater" role="switch" aria-checked="${!!d.later}"><span class="tx">Mua sau<small>Chưa cần ngay</small></span><span class="sw"></span></button>
+    <div class="lbl">Ghi chú / link</div>
+    <textarea class="inp" id="iNote" rows="2" placeholder="Cửa hàng, link sản phẩm…">${esc(d.note)}</textarea>
+    <div class="sh-acts">${isNew?"":`<button class="ghost danger" id="iDel">${I("trash")}Xoá</button>`}<span class="sp"></span><button class="primary" id="iSave">${I("check")}Lưu món</button></div>`,root=>{
+    root.querySelector("[data-x]").addEventListener("click",closeSheet);
+    const sum=()=>{const q=parseFloat(String($("#iQty").value).replace(",","."))||0,pr=parseMoney($("#iPrice").value);$("#iSum").textContent=pr?`Đơn giá ${vnd(pr)} · thành tiền ${vnd(q*pr)}`:"Chưa biết giá thì để trống, nhập sau."};
+    $("#iQty").addEventListener("input",sum);$("#iPrice").addEventListener("input",sum);sum();
+    $("#iLater").addEventListener("click",e=>{d.later=!d.later;e.currentTarget.setAttribute("aria-checked",d.later)});
+    $("#iSave").addEventListener("click",()=>{const name=$("#iName").value.trim();if(!name){$("#iName").classList.add("err");$("#eI").hidden=false;$("#iName").focus();return}
+      const o={name,qty:parseFloat(String($("#iQty").value).replace(",","."))||1,unit:$("#iUnit").value.trim(),price:parseMoney($("#iPrice").value),group:$("#iGroup")?$("#iGroup").value.trim():"",later:d.later,note:$("#iNote").value.trim()};
+      g.items=g.items||[];if(isNew){g.items.push({id:uid(),bought:false,...o});if(o.group)S.openG.add(g.id+"|"+o.group)}else Object.assign(it,o);
+      save();closeSheet();render();toast(isNew?"Đã thêm "+name:"Đã lưu")});
+    if(!isNew)$("#iDel").addEventListener("click",()=>{const i=g.items.indexOf(it);g.items.splice(i,1);save();closeSheet();render();toast("Đã xoá "+it.name,()=>{g.items.splice(i,0,it);save();render()})});
+    setTimeout(()=>(isNew?$("#iName"):$("#iPrice")).focus(),60);
+  });
+}
+
 function goalCard(g){
+  if(isBuy(g))return buyCard(g);
   const x=goalInfo(g),t=TODAY(),checks=new Set(g.checks||[]);
   let dots="";for(let i=0;i<g.days;i++){const k=addDays(g.start,i);const c=checks.has(k)?"d":k<t?"m":k===t?"":"f";dots+=`<i class="${c}${k===t?" t":""}" title="${dm(k)}"></i>`}
   const n=g.steps.length,d=g.steps.filter(s=>s.done).length;
@@ -451,8 +556,8 @@ function goalCard(g){
   </article>`;
 }
 function renderGoals(){
-  if(!S.goals.length)return empty("target","Đặt một mục tiêu 60, 70, 80 ngày hay số ngày tuỳ ý. Mỗi ngày làm được thì tích một lần.","Thêm mục tiêu","newgoal");
-  const act=S.goals.filter(g=>!goalInfo(g).ended),old=S.goals.filter(g=>goalInfo(g).ended);
+  if(!S.goals.length)return empty("target","Đặt mục tiêu 60, 70, 80 ngày, hoặc lập danh sách đồ cần mua cho nhà để app tự cộng tiền.","Thêm mục tiêu","newgoal");
+  const act=S.goals.filter(g=>!goalEnded(g)),old=S.goals.filter(g=>goalEnded(g));
   return `<div class="list" style="margin-top:8px">${act.map(goalCard).join("")}</div>${old.length?`<div class="grp">Đã kết thúc</div><div class="list">${old.map(goalCard).join("")}</div>`:""}`;
 }
 
@@ -463,7 +568,7 @@ function render(){
   const cToday=openTasks().filter(x=>x.date===t).length+late;
   const cTom=openTasks().filter(x=>x.date===addDays(t,1)).length;
   const cUp=openTasks().filter(x=>!x.date||x.date>addDays(t,1)).length;
-  const cG=S.goals.filter(g=>!goalInfo(g).ended).length;
+  
   const tabs=[["today","Hôm nay",cToday,late],["tomorrow","Ngày mai",cTom],["upcoming","Sắp tới",0],["goals","Mục tiêu",0]];
   $("#tabs").innerHTML=tabs.map(([id,l,c,bad])=>`<button role="tab" aria-selected="${S.tab===id}" data-tab="${id}">${l}${c?`<b class="${bad?"bad":""}">${c}</b>`:""}</button>`).join("");
   $("#main").innerHTML=S.tab==="today"?renderToday():S.tab==="tomorrow"?renderTomorrow():S.tab==="upcoming"?renderUpcoming():renderGoals();
@@ -493,6 +598,11 @@ $("#main").addEventListener("click",e=>{
   else if(a==="gcheck"&&g){const k=TODAY();g.checks=g.checks||[];const i=g.checks.indexOf(k);i>=0?g.checks.splice(i,1):g.checks.push(k);save();render()}
   else if(a==="gstep"&&g){const s=g.steps[+b.dataset.i];s.done=!s.done;save();render()}
   else if(a==="gedit"&&g)goalSheet(g);
+  else if(a==="bgrp"){const k=b.dataset.key;S.openG.has(k)?S.openG.delete(k):S.openG.add(k);render()}
+  else if(a==="iadd"&&g)itemSheet(g);
+  else if((a==="ibought"||a==="iedit")&&g){const it=g.items.find(i=>i.id===b.closest("[data-iid]").dataset.iid);if(!it)return;
+    if(a==="iedit")itemSheet(g,it);else{it.bought=!it.bought;it.boughtAt=it.bought?Date.now():null;save();render();
+      if(it.bought&&goalEnded(g))toast("Đã mua đủ tất cả các món!")}}
   else if(a==="newgoal")goalSheet();
   else if(a==="tab"){S.tab=b.dataset.tab;render();window.scrollTo({top:0})}
   else if(a==="backup")doExport();
@@ -669,12 +779,23 @@ function habitSheet(h){
 
 /* ---------- mục tiêu ---------- */
 function goalSheet(g){
-  const isNew=!g,d={title:"",start:TODAY(),days:60,why:"",steps:[],...(g?JSON.parse(JSON.stringify(g)):{})};
-  const preset=[30,60,70,80,90,100];
+  const isNew=!g,d={title:"",start:TODAY(),days:60,why:"",steps:[],kind:"days",budget:0,due:"",...(g?JSON.parse(JSON.stringify(g)):{})};
+  const preset=[30,60,70,80,90,100];let useCanho=false;
   openSheet(`<div class="sh-top"><h2>${isNew?"Thêm mục tiêu":"Sửa mục tiêu"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
+    ${isNew?`<div class="kindsw" id="gKind" style="margin-top:8px"><button class="chip" data-k="days">${I("target")}Theo số ngày</button><button class="chip" data-k="buy">${I("cart")}Mua đồ cho nhà</button></div>`:""}
     <div class="lbl">Mục tiêu</div>
     <input class="inp" id="gTitle" value="${esc(d.title)}" placeholder="Ví dụ: Giảm 5 kg, đọc xong 6 cuốn sách">
     <div class="errmsg" id="eG" hidden>Ghi tên mục tiêu trước đã.</div>
+    <div id="buyF">
+    <div class="lbl">Ngân sách <small>(không bắt buộc)</small></div>
+    <input class="inp" id="gBudget" inputmode="decimal" value="${d.budget?d.budget.toLocaleString("vi-VN"):""}" placeholder="Ví dụ: 150tr hoặc 150.000.000">
+    <div class="hint" id="gBHint"></div>
+    <div class="lbl">Mua xong trước ngày <small>(không bắt buộc)</small></div>
+    <input class="inp" type="date" id="gDue" value="${esc(d.due||"")}">
+    ${isNew?`<button class="toggle" id="gCanho" role="switch" aria-checked="false"><span class="tx">Lấy sẵn danh sách đồ căn hộ 65 m²<small>${CANHO.length} món chia ${new Set(CANHO.map(x=>x[0])).size} nhóm, có số lượng; giá Sếp nhập dần</small></span><span class="sw"></span></button>`:""}
+    <div class="hint">Thêm từng món (tên, số lượng, đơn giá) ngay trên thẻ mục tiêu, app tự cộng tổng tiền.</div>
+    </div>
+    <div id="dayF">
     <div class="lbl">Trong bao nhiêu ngày</div>
     <div class="chips" id="gDays">${preset.map(x=>`<button class="chip sm" data-n="${x}">${x}</button>`).join("")}</div>
     <div class="row2"><input class="inp" type="number" inputmode="numeric" min="1" max="1000" id="gN" value="${d.days}" aria-label="Số ngày tuỳ chọn"><input class="inp" type="date" id="gStart" value="${esc(d.start)}" aria-label="Ngày bắt đầu"></div>
@@ -683,13 +804,27 @@ function goalSheet(g){
     <textarea class="inp" id="gWhy" rows="2" placeholder="Mỗi ngày làm gì để đạt được">${esc(d.why)}</textarea>
     <div class="lbl">Các bước, cột mốc <small>(không bắt buộc)</small></div>
     <div class="sedit"></div>
+    </div>
     <div class="sh-acts">${isNew?"":`<button class="ghost danger" id="gDel">${I("trash")}Xoá</button>`}<span class="sp"></span><button class="primary" id="gSave">${I("check")}Lưu mục tiêu</button></div>`,root=>{
     stepsEditor(root,d.steps);
     root.querySelector("[data-x]").addEventListener("click",closeSheet);
     const paint=()=>{const n=Math.max(1,Math.min(1000,parseInt($("#gN").value)||0));root.querySelectorAll("[data-n]").forEach(c=>c.setAttribute("aria-pressed",String(+c.dataset.n===n)));const st=$("#gStart").value||TODAY();$("#gHint").textContent=`Từ ${dm(st)} đến ${dm(addDays(st,n-1))} (${n} ngày). Ô bên trái gõ số ngày tuỳ ý, ô bên phải là ngày bắt đầu.`};
     $("#gDays").addEventListener("click",e=>{const c=e.target.closest("[data-n]");if(!c)return;$("#gN").value=c.dataset.n;paint()});
     $("#gN").addEventListener("input",paint);$("#gStart").addEventListener("change",paint);
+    const paintKind=()=>{const b=d.kind==="buy";$("#buyF").hidden=!b;$("#dayF").hidden=b;root.querySelectorAll("#gKind [data-k]").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.k===d.kind)));
+      $("#gTitle").placeholder=b?"Ví dụ: Mua đồ cho căn hộ mới":"Ví dụ: Giảm 5 kg, đọc xong 6 cuốn sách";$("#gSave").lastChild.textContent=b?"Lưu danh sách":"Lưu mục tiêu"};
+    if($("#gKind"))$("#gKind").addEventListener("click",e=>{const c=e.target.closest("[data-k]");if(!c)return;d.kind=c.dataset.k;paintKind()});
+    const bh=()=>{const v=parseMoney($("#gBudget").value);$("#gBHint").textContent=v?"= "+vnd(v):""};$("#gBudget").addEventListener("input",bh);bh();
+    if($("#gCanho"))$("#gCanho").addEventListener("click",e=>{useCanho=!useCanho;e.currentTarget.setAttribute("aria-checked",useCanho);if(useCanho&&!$("#gTitle").value.trim())$("#gTitle").value="Mua đồ căn hộ mới"});
+    paintKind();
     $("#gSave").addEventListener("click",()=>{const title=$("#gTitle").value.trim();if(!title){$("#gTitle").classList.add("err");$("#eG").hidden=false;$("#gTitle").focus();return}
+      if(d.kind==="buy"){
+        const o={title,kind:"buy",budget:parseMoney($("#gBudget").value),due:$("#gDue").value||"",updatedAt:Date.now()};
+        if(isNew){const items=useCanho?CANHO.map(([group,name,qty,unit,later,note])=>({id:uid(),group,name,qty,unit,later:!!later,note,price:0,bought:false})):[];
+          const ng={id:uid(),createdAt:Date.now(),items,...o};S.goals.push(ng);if(items[0])S.openG.add(ng.id+"|"+items[0].group)}else Object.assign(g,o);
+        save();closeSheet();S.tab="goals";render();toast(isNew?(useCanho?`Đã tạo danh sách ${CANHO.length} món`:"Đã tạo danh sách mua"):"Đã lưu");
+        if(isNew&&!useCanho){const ng=S.goals[S.goals.length-1];setTimeout(()=>itemSheet(ng),250)}
+        return}
       const n=Math.max(1,Math.min(1000,parseInt($("#gN").value)||60));
       const o={title,days:n,start:$("#gStart").value||TODAY(),why:$("#gWhy").value.trim(),steps:cleanSteps(d.steps),updatedAt:Date.now()};
       if(isNew)S.goals.push({id:uid(),checks:[],createdAt:Date.now(),...o});else Object.assign(g,o);
