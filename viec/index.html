@@ -320,6 +320,23 @@ function goalInfo(g){
   return {end,dayNo,doneDays,passed,left:Math.max(0,diff(t,end)),ended:t>end,notStarted:t<g.start,checkedToday:checks.has(t)};
 }
 
+/* ---------- việc lặp lại (hằng tuần / hằng tháng) ---------- */
+const dim=(y,m)=>new Date(y,m+1,0).getDate();
+function stepRepeat(k,r){
+  if(r.type==="week")return addDays(k,7);
+  const d=dOf(k),y=d.getFullYear(),m=d.getMonth()+1,yy=y+Math.floor(m/12),mm=m%12;
+  return keyOf(new Date(yy,mm,Math.min(r.day,dim(yy,mm))));
+}
+function nextDate(t){let n=stepRepeat(t.date,t.repeat);while(n<=TODAY())n=stepRepeat(n,t.repeat);return n}
+const repeatText=t=>!t.repeat?"":t.repeat.type==="week"?`Hằng tuần ${WS[dOf(t.date).getDay()]}`:`Ngày ${t.repeat.day} hằng tháng`;
+function completeTask(t){
+  t.done=true;t.doneAt=Date.now();S.open.delete(t.id);
+  let nx=null;
+  if(t.repeat&&t.date){nx={...JSON.parse(JSON.stringify(t)),id:uid(),date:nextDate(t),done:false,doneAt:null,createdAt:Date.now()};nx.steps.forEach(s=>s.done=false);S.tasks.push(nx)}
+  save();render();
+  toast(nx?`Xong. Lần tới: ${dayLabel(nx.date).toLowerCase()}`:"Xong: "+t.title,()=>{t.done=false;t.doneAt=null;if(nx)S.tasks.splice(S.tasks.indexOf(nx),1);save();render()});
+}
+
 /* ---------- vẽ màn ---------- */
 function taskCard(t,{late=false}={}){
   const open=S.open.has(t.id),n=t.steps.length,d=t.steps.filter(s=>s.done).length;
@@ -329,6 +346,7 @@ function taskCard(t,{late=false}={}){
   if(t.time)meta.push(`<span>${I("clock")}${esc(t.time)}</span>`);
   if(t.important)meta.push(`<span class="imp">${I("flag")}Quan trọng</span>`);
   if(n)meta.push(`<span>${I("list")}${d}/${n} bước <span class="bar"><i style="width:${Math.round(d/n*100)}%"></i></span></span>`);
+  if(t.repeat&&t.date)meta.push(`<span>${I("repeat")}${repeatText(t)}</span>`);
   if(S.tab==="upcoming"&&!t.date)meta.push(`<span>Chưa định ngày</span>`);
   if(t.note&&!n&&!open)meta.push(`<span>Có ghi chú</span>`);
   return `<article class="card task${t.done?" done":""}${late?" late":""}${open?" open":""}" data-id="${t.id}">
@@ -373,12 +391,23 @@ function renderToday(){
   const tm=openTasks().filter(x=>x.date===addDays(t,1)).length;
   let h=`<p class="sum">${today.length?`Hôm nay xong <strong>${done.length}/${today.length}</strong> việc`:"Hôm nay chưa có việc nào"}${late.length?` · <strong style="color:var(--bad)">${late.length} việc trễ</strong>`:""}</p>`;
   if(new Date().getHours()>=17&&!tm)h+=`<section class="card nudge"><div class="h">Lên việc cho ngày mai</div><p>Ngày mai chưa có việc nào. Ghi ra bây giờ để sáng mai không quên.</p><div class="acts"><button class="btn2" data-act="addtomorrow">${I("plus")}Thêm việc ngày mai</button></div></section>`;
+  h+=backupNag();
   h+=habitsBlock(t);
   if(late.length)h+=`<div class="grp bad">${I("alert")}Còn tồn từ trước<span class="sp"></span><button class="linkbtn" data-act="moveall">Dời hết sang hôm nay</button></div><div class="list">${late.map(x=>taskCard(x,{late:true})).join("")}</div>`;
   h+=`<div class="grp">Việc hôm nay <small>${open.length?open.length+" việc":""}</small></div>`;
   h+=open.length?`<div class="list">${open.map(x=>taskCard(x)).join("")}</div>`:(done.length?`<div class="card" style="padding:14px;color:var(--ok);font-weight:600;display:flex;gap:8px;align-items:center">${I("check")}Xong hết việc hôm nay</div>`:empty("inbox","Chưa có việc nào cho hôm nay.","Thêm việc hôm nay","addtoday"));
   if(done.length)h+=`<div class="grp"><button class="linkbtn" data-act="showdone" style="color:var(--text-2);margin-left:-8px">${S.showDone?"Ẩn":"Xem"} ${done.length} việc đã xong ${I("chev")}</button></div>${S.showDone?`<div class="list">${done.map(x=>taskCard(x)).join("")}</div>`:""}`;
   return h;
+}
+function backupNag(){
+  const n=S.tasks.length+S.habits.length+S.goals.length;
+  const g=k=>{try{return +localStorage.getItem(LS+k)||0}catch(_){return 0}};
+  const lb=g("-backup"),first=g("-first")||(()=>{try{localStorage.setItem(LS+"-first",Date.now())}catch(_){}return Date.now()})();
+  const since=Math.max(lb||first,g("-nag"));
+  if(n<3||Date.now()-since<14*864e5)return "";
+  return `<section class="card nudge" style="border-left-color:var(--imp)"><div class="h" style="color:var(--imp);display:flex;gap:6px;align-items:center">${I("down")}Nên sao lưu</div>
+    <p>Sổ đang có ${n} mục${lb?`, lần sao lưu trước là ${new Date(lb).toLocaleDateString("vi-VN")}`:" mà chưa sao lưu lần nào"}. Dữ liệu chỉ nằm trên máy này, cất một bản vào Tệp hoặc gửi Zalo cho chắc.</p>
+    <div class="acts"><button class="btn2" data-act="backup">${I("down")}Sao lưu ngay</button><button class="btn2" data-act="nag-later">Để sau</button></div></section>`;
 }
 function renderTomorrow(){
   const k=addDays(TODAY(),1),list=S.tasks.filter(x=>x.date===k);
@@ -444,9 +473,9 @@ $("#main").addEventListener("click",e=>{
   const gc=b.closest("[data-gid]"),g=gc&&findG(gc.dataset.gid);
   const hc=b.closest("[data-hid]"),h=hc&&findH(hc.dataset.hid);
   if(a==="toggle"&&t){S.open.has(t.id)?S.open.delete(t.id):S.open.add(t.id);render()}
-  else if(a==="done"&&t){t.done=!t.done;t.doneAt=t.done?Date.now():null;if(t.done)S.open.delete(t.id);save();render();if(t.done)toast("Xong: "+t.title,()=>{t.done=false;t.doneAt=null;save();render()})}
+  else if(a==="done"&&t){if(t.done){t.done=false;t.doneAt=null;save();render()}else completeTask(t)}
   else if(a==="step"&&t){const s=t.steps[+b.dataset.i];s.done=!s.done;save();
-    if(t.steps.every(x=>x.done)&&!t.done){render();toast("Xong hết các bước.",()=>{t.done=true;t.doneAt=Date.now();S.open.delete(t.id);save();render()},"Xong việc")}else render()}
+    if(t.steps.every(x=>x.done)&&!t.done){render();toast("Xong hết các bước.",()=>completeTask(t),"Xong việc")}else render()}
   else if(a==="edit"&&t)taskSheet(t);
   else if(a==="move"&&t)moveSheet([t]);
   else if(a==="ics"&&t)icsTask(t);
@@ -459,6 +488,8 @@ $("#main").addEventListener("click",e=>{
   else if(a==="gedit"&&g)goalSheet(g);
   else if(a==="newgoal")goalSheet();
   else if(a==="tab"){S.tab=b.dataset.tab;render();window.scrollTo({top:0})}
+  else if(a==="backup")doExport();
+  else if(a==="nag-later"){try{localStorage.setItem(LS+"-nag",Date.now()-11*864e5)}catch(_){}render()}
   else if(a==="showdone"){S.showDone=!S.showDone;render()}
   else if(a==="addtoday")taskSheet(null,{date:TODAY()});
   else if(a==="addtomorrow")taskSheet(null,{date:addDays(TODAY(),1)});
@@ -506,6 +537,9 @@ function taskSheet(t,preset={}){
     </div>
     <div class="row2" id="pickRow"><input class="inp" type="date" id="fDate" value="${esc(d.date||"")}" aria-label="Ngày"><input class="inp" type="time" id="fTime" value="${esc(d.time)}" aria-label="Giờ (không bắt buộc)"></div>
     <div class="hint" id="dayHint"></div>
+    <div id="repRow"><div class="lbl">${I("repeat")}Lặp lại</div>
+    <div class="chips" id="fRep"><button class="chip" data-r="">Không</button><button class="chip" data-r="week" id="rWeek">Hằng tuần</button><button class="chip" data-r="month" id="rMonth">Hằng tháng</button></div>
+    <div class="hint" id="repHint"></div></div>
     <button class="toggle" id="fImp" role="switch" aria-checked="${!!d.important}"><span class="tx">Việc quan trọng<small>Luôn xếp lên đầu ngày</small></span><span class="sw"></span></button>
     <div class="lbl">Các bước thực hiện <small>(không bắt buộc)</small></div>
     <div class="sedit"></div>
@@ -516,7 +550,11 @@ function taskSheet(t,preset={}){
   root=>{
     stepsEditor(root,d.steps);
     const paintDay=()=>{const v=d.date||"";root.querySelectorAll("#fDay .chip").forEach(c=>{const x=c.dataset.d;c.setAttribute("aria-pressed",x==="pick"?String(!!v&&v!==T&&v!==M):String(x===v))});
-      $("#fDate").value=v;$("#pickRow").style.display=v===""?"none":"flex";$("#dayHint").textContent=v?dayLabel(v)+(v>T?` · còn ${diff(T,v)} ngày`:""):"Việc nằm ở mục Sắp tới, khi nào có ngày thì sửa lại.";};
+      $("#fDate").value=v;$("#pickRow").style.display=v===""?"none":"flex";paintRep();$("#dayHint").textContent=v?dayLabel(v)+(v>T?` · còn ${diff(T,v)} ngày`:""):"Việc nằm ở mục Sắp tới, khi nào có ngày thì sửa lại.";};
+    const paintRep=()=>{const v=d.date||"";$("#repRow").style.display=v?"":"none";const r=d.repeat?d.repeat.type:"";root.querySelectorAll("#fRep .chip").forEach(c=>c.setAttribute("aria-pressed",String(c.dataset.r===r)));
+      if(v){$("#rWeek").textContent="Hằng tuần "+WS[dOf(v).getDay()];$("#rMonth").textContent="Ngày "+dOf(v).getDate()+" hằng tháng"}
+      $("#repHint").textContent=r?"Đánh dấu xong thì app tự tạo việc cho lần tới, các bước được làm lại từ đầu.":""};
+    root.querySelector("#fRep").addEventListener("click",e=>{const c=e.target.closest("[data-r]");if(!c)return;d.repeat=c.dataset.r?{type:c.dataset.r,day:dOf(d.date).getDate()}:null;paintRep()});
     root.querySelector("#fDay").addEventListener("click",e=>{const c=e.target.closest("[data-d]");if(!c)return;if(c.dataset.d==="pick"){if(!d.date)d.date=addDays(T,2);paintDay();const f=$("#fDate");f.showPicker?f.showPicker():f.focus();return}d.date=c.dataset.d;paintDay()});
     $("#fDate").addEventListener("change",e=>{d.date=e.target.value;paintDay()});
     $("#fImp").addEventListener("click",e=>{d.important=!d.important;e.currentTarget.setAttribute("aria-checked",d.important)});
@@ -524,7 +562,8 @@ function taskSheet(t,preset={}){
     $("#fTitle").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("#fSave").click()}});
     $("#fSave").addEventListener("click",()=>{
       const title=$("#fTitle").value.trim();if(!title){$("#fTitle").classList.add("err");$("#eTitle").hidden=false;$("#fTitle").focus();return}
-      const obj={title,date:d.date||null,time:d.date?$("#fTime").value:"",important:d.important,note:$("#fNote").value.trim(),steps:cleanSteps(d.steps),updatedAt:Date.now()};
+      if(d.repeat&&d.date)d.repeat={type:d.repeat.type,day:dOf(d.date).getDate()};
+      const obj={title,date:d.date||null,repeat:d.date?(d.repeat||null):null,time:d.date?$("#fTime").value:"",important:d.important,note:$("#fNote").value.trim(),steps:cleanSteps(d.steps),updatedAt:Date.now()};
       if(isNew){S.tasks.push({id:uid(),done:false,createdAt:Date.now(),...obj})}else Object.assign(t,obj);
       save();closeSheet();
       const k=obj.date,tab=!k?"upcoming":k<=T?"today":k===M?"tomorrow":"upcoming";
@@ -636,6 +675,7 @@ function icsTask(t){
   if(t.time){const end=new Date(dOf(t.date));const [hh,mm]=t.time.split(":").map(Number);end.setHours(hh+1,mm);ev.push("DTSTART:"+icsDT(t.date,t.time),"DTEND:"+icsDT(keyOf(end),pad(end.getHours())+":"+pad(end.getMinutes())))}
   else ev.push("DTSTART;VALUE=DATE:"+icsDT(t.date),"DTEND;VALUE=DATE:"+icsDT(addDays(t.date,1)));
   const desc=[t.steps.length?t.steps.map((s,i)=>`${i+1}. ${s.text}`).join("\n"):"",t.note].filter(Boolean).join("\n\n");
+  if(t.repeat)ev.push(t.repeat.type==="week"?"RRULE:FREQ=WEEKLY":"RRULE:FREQ=MONTHLY");
   ev.push("SUMMARY:"+icsEsc(t.title));if(desc)ev.push("DESCRIPTION:"+icsEsc(desc));
   ev.push("BEGIN:VALARM","ACTION:DISPLAY","DESCRIPTION:"+icsEsc(t.title),t.time?"TRIGGER:-PT15M":"TRIGGER:PT8H","END:VALARM");
   icsFile(t.title.slice(0,40),ev);
@@ -657,19 +697,20 @@ function moreSheet(){
     <p class="ptext" style="margin-top:12px;font-size:13px">${lb?"Sao lưu gần nhất: "+new Date(lb).toLocaleDateString("vi-VN")+".":"Chưa sao lưu lần nào."} Nhập không xoá cái đang có, chỉ thêm cái còn thiếu.</p>
     <input type="file" id="mFile" accept=".json,application/json" hidden>`,root=>{
     root.querySelector("[data-x]").addEventListener("click",closeSheet);
-    $("#mExp").addEventListener("click",()=>{
-      const name=`viec-can-lam-${TODAY()}.json`,body=JSON.stringify({app:"viec-can-lam",v:1,tasks:S.tasks,habits:S.habits,goals:S.goals},null,1);
-      const file=new File([body],name,{type:"application/json"});
-      const done=()=>{try{localStorage.setItem(LS+"-backup",Date.now())}catch(_){}closeSheet();toast("Đã tạo bản sao lưu")};
-      if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/.test(navigator.userAgent))navigator.share({files:[file],title:name}).then(done).catch(()=>{});
-      else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;a.click();done()}
-    });
+    $("#mExp").addEventListener("click",doExport);
     $("#mImp").addEventListener("click",()=>$("#mFile").click());
     $("#mHab").addEventListener("click",habitList);
     $("#mFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=="viec-can-lam")throw 0;
       let n=0;for(const k of ["tasks","habits","goals"]){const have=new Set(S[k].map(x=>x.id));(d[k]||[]).forEach(x=>{if(!have.has(x.id)){S[k].push(x);n++}})}
       save();closeSheet();render();toast(n?`Đã nhập thêm ${n} mục`:"Không có gì mới để nhập")}catch(_){toast("File này không phải bản sao lưu của Việc cần làm.")}});
   });
+}
+function doExport(){
+      const name=`viec-can-lam-${TODAY()}.json`,body=JSON.stringify({app:"viec-can-lam",v:1,tasks:S.tasks,habits:S.habits,goals:S.goals},null,1);
+      const file=new File([body],name,{type:"application/json"});
+      const done=()=>{try{localStorage.setItem(LS+"-backup",Date.now())}catch(_){}closeSheet();render();toast("Đã tạo bản sao lưu")};
+      if(navigator.canShare&&navigator.canShare({files:[file]})&&/iPhone|iPad|Android/.test(navigator.userAgent))navigator.share({files:[file],title:name}).then(done).catch(()=>{});
+      else{const a=document.createElement("a");a.href=URL.createObjectURL(file);a.download=name;a.click();done()}
 }
 $("#moreBtn").innerHTML=I("more");$("#moreBtn").addEventListener("click",moreSheet);
 
