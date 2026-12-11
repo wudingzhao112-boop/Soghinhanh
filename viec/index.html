@@ -47,7 +47,7 @@ button,input,textarea,select{font:inherit;color:inherit}
 button{cursor:pointer;-webkit-tap-highlight-color:transparent;background:none;border:0;padding:0;text-align:inherit}
 :focus-visible{outline:2px solid var(--primary);outline-offset:2px}
 svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:120px}
+.wrap{max-width:640px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-bottom:170px}
 
 .top{display:flex;align-items:center;gap:8px;padding:max(16px,env(safe-area-inset-top,0px)) 0 8px}
 .logo{width:40px;height:40px;border-radius:11px;background:var(--text);color:var(--bg);display:grid;place-items:center;flex:none}
@@ -59,13 +59,14 @@ h1{font-size:20px;line-height:1.25;margin:0;font-weight:700}
 .iconbtn:hover{background:var(--line)}
 
 /* tab */
-.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:2px;padding:8px 0}
-.tabs button{flex:1 1 auto;padding:0 6px;height:44px;border-radius:12px;font-size:14px;font-weight:600;color:var(--text-2);display:flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap}
-.tabs button b{font-size:12px;font-weight:600;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--line);color:var(--text-2);display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:25;background:var(--card);border-top:1px solid var(--line);display:flex;justify-content:center;padding:4px max(4px,env(safe-area-inset-right,0px)) max(4px,env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-left,0px))}
+.tabs button{flex:1;max-width:128px;height:56px;border-radius:12px;font-size:12px;font-weight:600;color:var(--text-2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;white-space:nowrap}
+.tabs button svg.i{width:22px;height:22px}
+.tabs button b{position:absolute;top:4px;left:calc(50% + 6px);font-size:11px;font-weight:700;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--text-2);color:var(--card);display:inline-grid;place-items:center;font-variant-numeric:tabular-nums}
 .tabs button b.bad{background:var(--bad);color:#fff}
-.tabs button[aria-selected="true"]{background:var(--text);color:var(--bg)}
-.tabs button[aria-selected="true"] b{background:color-mix(in srgb,var(--bg) 22%,transparent);color:var(--bg)}
-
+.tabs button[aria-selected="true"]{color:var(--primary)}
+.tabs button[aria-selected="true"] svg.i{stroke-width:2.3}
+.ptitle{font-size:13px;font-weight:600;color:var(--text-2);margin:8px 0 0}
 .card{background:var(--card);border:1px solid var(--line);border-radius:var(--r)}
 .sum{font-size:14px;color:var(--text-2);margin:4px 0 0}
 .sum strong{color:var(--text)}
@@ -198,7 +199,7 @@ body.dragon{-webkit-user-select:none;user-select:none;overflow:hidden}
 .empty .big svg{width:26px;height:26px}
 .empty p{margin:0 0 12px}
 
-.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:max(20px,env(safe-area-inset-bottom,0px));height:56px;padding:0 20px 0 16px;border-radius:16px;background:var(--primary);color:var(--on-primary);font-weight:600;display:inline-flex;align-items:center;gap:8px;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+.fab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(max(4px,env(safe-area-inset-bottom,0px)) + 76px);height:56px;padding:0 20px 0 16px;border-radius:16px;background:var(--primary);color:var(--on-primary);font-weight:600;display:inline-flex;align-items:center;gap:8px;z-index:20;box-shadow:0 6px 20px rgba(0,0,0,.18)}
 
 /* ngăn soạn */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:30;display:flex;align-items:flex-end;justify-content:center}
@@ -245,7 +246,7 @@ textarea.inp{height:auto;min-height:72px;padding:10px 12px;resize:none;line-heig
 .menu .btn2{height:52px;justify-content:flex-start;font-size:15px}
 .ptext{margin:0 0 12px;color:var(--text-2);font-size:14px}
 
-.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:max(88px,calc(env(safe-area-inset-bottom,0px) + 88px));background:var(--text);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;display:flex;gap:12px;align-items:center;z-index:40;max-width:calc(100% - 32px);width:max-content}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(4px,env(safe-area-inset-bottom,0px)) + 144px);background:var(--text);color:var(--bg);padding:10px 14px;border-radius:12px;font-size:14px;display:flex;gap:12px;align-items:center;z-index:40;max-width:calc(100% - 32px);width:max-content}
 .toast span{flex:1}
 .toast button{color:inherit;font-weight:700;min-height:32px;white-space:nowrap;text-decoration:underline;text-underline-offset:3px}
 .foot{margin-top:28px;font-size:12px;color:var(--muted);text-align:center}
@@ -499,7 +500,7 @@ function buyCard(g){
   return `<article class="card goal" data-gid="${g.id}">
     <div class="gh"><div class="gico buy">${I("cart")}</div><div class="gt"><div class="ttl">${esc(g.title)}</div>
       <div class="gday">Đã mua <b style="color:var(--imp)">${x.nb}/${x.n}</b> món${g.due?` · hạn ${dm(g.due)}${g.due>=TODAY()?` (còn ${diff(TODAY(),g.due)} ngày)`:""}`:""}</div></div>
-      <button class="chev" data-act="gedit" aria-label="Sửa mục tiêu" style="transform:none">${I("edit")}</button></div>
+      <button class="chev" data-act="gedit" aria-label="Sửa mục chi" style="transform:none">${I("edit")}</button></div>
     <div class="money"><div><strong>${shortVnd(x.total)}</strong><span>tổng cần chi</span></div><div><strong>${shortVnd(x.spent)}</strong><span>đã chi</span></div><div><strong>${shortVnd(x.left)}</strong><span>còn phải chi</span></div></div>
     ${bud}
     ${x.n&&x.np<x.n?`<div class="hint">${x.n-x.np} món chưa có giá nên chưa tính vào tổng.</div>`:""}
@@ -556,8 +557,9 @@ function goalCard(g){
   </article>`;
 }
 function renderGoals(){
-  if(!S.goals.length)return empty("target","Đặt mục tiêu 60, 70, 80 ngày, hoặc lập Mục chi (món cần mua, số lượng, đơn giá) để app tự cộng tiền.","Thêm mục tiêu","newgoal");
-  const act=S.goals.filter(g=>!goalEnded(g)),old=S.goals.filter(g=>goalEnded(g));
+  const gs=S.goals.filter(g=>!isBuy(g));
+  if(!gs.length)return empty("target","Đặt mục tiêu 60, 70, 80 ngày hay số ngày tuỳ ý. Mỗi ngày làm được thì tích một lần.","Thêm mục tiêu","newgoal");
+  const act=gs.filter(g=>!goalEnded(g)),old=gs.filter(g=>goalEnded(g));
   return `<div class="list" style="margin-top:8px">${act.map(goalCard).join("")}</div>${old.length?`<div class="grp">Đã kết thúc</div><div class="list">${old.map(goalCard).join("")}</div>`:""}`;
 }
 
@@ -569,16 +571,16 @@ function render(){
   const cTom=openTasks().filter(x=>x.date===addDays(t,1)).length;
   const cUp=openTasks().filter(x=>!x.date||x.date>addDays(t,1)).length;
   
-  const tabs=[["today","Hôm nay",cToday,late],["tomorrow","Ngày mai",cTom],["upcoming","Sắp tới",0],["goals","Mục tiêu",0]];
-  $("#tabs").innerHTML=tabs.map(([id,l,c,bad])=>`<button role="tab" aria-selected="${S.tab===id}" data-tab="${id}">${l}${c?`<b class="${bad?"bad":""}">${c}</b>`:""}</button>`).join("");
-  $("#main").innerHTML=S.tab==="today"?renderToday():S.tab==="tomorrow"?renderTomorrow():S.tab==="upcoming"?renderUpcoming():renderGoals();
-  $("#fab").innerHTML=S.tab==="goals"?`${I("plus")}Thêm mục tiêu`:`${I("plus")}Thêm việc`;
+  const tabs=[["today","Hôm nay",cToday,late,"sun"],["tomorrow","Ngày mai",cTom,0,"cal"],["upcoming","Sắp tới",0,0,"list"],["goals","Mục tiêu",0,0,"target"],["spend","Mục chi",0,0,"cart"]];
+  $("#tabs").innerHTML=tabs.map(([id,l,c,bad,ic])=>`<button role="tab" aria-selected="${S.tab===id}" data-tab="${id}">${I(ic)}${l}${c?`<b class="${bad?"bad":""}">${c}</b>`:""}</button>`).join("");
+  $("#main").innerHTML=S.tab==="today"?renderToday():S.tab==="tomorrow"?renderTomorrow():S.tab==="upcoming"?renderUpcoming():S.tab==="spend"?renderSpend():renderGoals();
+  $("#fab").innerHTML=S.tab==="goals"?`${I("plus")}Thêm mục tiêu`:S.tab==="spend"?`${I("plus")}Thêm mục chi`:`${I("plus")}Thêm việc`;
 }
 
 /* ---------- thao tác ---------- */
 const findT=id=>S.tasks.find(x=>x.id===id),findG=id=>S.goals.find(x=>x.id===id),findH=id=>S.habits.find(x=>x.id===id);
 $("#tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(!b)return;S.tab=b.dataset.tab;render();window.scrollTo({top:0})});
-$("#fab").addEventListener("click",()=>S.tab==="goals"?goalSheet():taskSheet(null,{date:S.tab==="today"?TODAY():S.tab==="tomorrow"?addDays(TODAY(),1):addDays(TODAY(),2)}));
+$("#fab").addEventListener("click",()=>S.tab==="goals"?goalSheet():S.tab==="spend"?goalSheet(null,"buy"):taskSheet(null,{date:S.tab==="today"?TODAY():S.tab==="tomorrow"?addDays(TODAY(),1):addDays(TODAY(),2)}));
 $("#main").addEventListener("click",e=>{
   const b=e.target.closest("[data-act]");if(!b)return;const a=b.dataset.act;
   const card=b.closest("[data-id]"),t=card&&findT(card.dataset.id);
@@ -604,6 +606,7 @@ $("#main").addEventListener("click",e=>{
     if(a==="iedit")itemSheet(g,it);else{it.bought=!it.bought;it.boughtAt=it.bought?Date.now():null;save();render();
       if(it.bought&&goalEnded(g))toast("Đã mua đủ tất cả các món!")}}
   else if(a==="newgoal")goalSheet();
+  else if(a==="newspend")goalSheet(null,"buy");
   else if(a==="tab"){S.tab=b.dataset.tab;render();window.scrollTo({top:0})}
   else if(a==="backup")doExport();
   else if(a==="nag-later"){try{localStorage.setItem(LS+"-nag",Date.now()-11*864e5)}catch(_){}render()}
@@ -778,12 +781,19 @@ function habitSheet(h){
 }
 
 /* ---------- mục tiêu ---------- */
-function goalSheet(g){
+function renderSpend(){
+  const gs=S.goals.filter(isBuy);
+  if(!gs.length)return empty("cart","Lập một mục chi: ghi từng món cần mua, số lượng, đơn giá. App tự cộng tổng tiền, đã chi và còn phải chi.","Thêm mục chi","newspend");
+  let total=0,spent=0;gs.forEach(g=>{const x=buyInfo(g);total+=x.total;spent+=x.spent});
+  const act=gs.filter(g=>!goalEnded(g)),old=gs.filter(g=>goalEnded(g));
+  return `${gs.length>1?`<p class="sum">Tất cả mục chi: cần <strong>${shortVnd(total)}</strong> · đã chi <strong>${shortVnd(spent)}</strong></p>`:""}<div class="list" style="margin-top:8px">${act.map(goalCard).join("")}</div>${old.length?`<div class="grp">Đã mua đủ</div><div class="list">${old.map(goalCard).join("")}</div>`:""}`;
+}
+function goalSheet(g,kind){
   const isNew=!g,d={title:"",start:TODAY(),days:60,why:"",steps:[],kind:"days",budget:0,due:"",...(g?JSON.parse(JSON.stringify(g)):{})};
+  if(!g&&kind)d.kind=kind;
   const preset=[30,60,70,80,90,100];let useCanho=false;
-  openSheet(`<div class="sh-top"><h2>${isNew?"Thêm mục tiêu":"Sửa mục tiêu"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
-    ${isNew?`<div class="kindsw" id="gKind" style="margin-top:8px"><button class="chip" data-k="days">${I("target")}Theo số ngày</button><button class="chip" data-k="buy">${I("cart")}Mục chi</button></div>`:""}
-    <div class="lbl">Mục tiêu</div>
+  openSheet(`<div class="sh-top"><h2>${d.kind==="buy"?(isNew?"Thêm mục chi":"Sửa mục chi"):(isNew?"Thêm mục tiêu":"Sửa mục tiêu")}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
+    <div class="lbl">${d.kind==="buy"?"Tên mục chi":"Mục tiêu"}</div>
     <input class="inp" id="gTitle" value="${esc(d.title)}" placeholder="Ví dụ: Giảm 5 kg, đọc xong 6 cuốn sách">
     <div class="errmsg" id="eG" hidden>Ghi tên mục tiêu trước đã.</div>
     <div id="buyF">
@@ -793,7 +803,7 @@ function goalSheet(g){
     <div class="lbl">Mua xong trước ngày <small>(không bắt buộc)</small></div>
     <input class="inp" type="date" id="gDue" value="${esc(d.due||"")}">
     ${isNew?`<button class="toggle" id="gCanho" role="switch" aria-checked="false"><span class="tx">Lấy sẵn danh sách đồ căn hộ 65 m²<small>${CANHO.length} món chia ${new Set(CANHO.map(x=>x[0])).size} nhóm, có số lượng; giá Sếp nhập dần</small></span><span class="sw"></span></button>`:""}
-    <div class="hint">Thêm từng món (tên, số lượng, đơn giá) ngay trên thẻ mục tiêu, app tự cộng tổng tiền.</div>
+    <div class="hint">Thêm từng món (tên, số lượng, đơn giá) ngay trên thẻ mục chi, app tự cộng tổng tiền.</div>
     </div>
     <div id="dayF">
     <div class="lbl">Trong bao nhiêu ngày</div>
@@ -822,14 +832,14 @@ function goalSheet(g){
         const o={title,kind:"buy",budget:parseMoney($("#gBudget").value),due:$("#gDue").value||"",updatedAt:Date.now()};
         if(isNew){const items=useCanho?CANHO.map(([group,name,qty,unit,later,note])=>({id:uid(),group,name,qty,unit,later:!!later,note,price:0,bought:false})):[];
           const ng={id:uid(),createdAt:Date.now(),items,...o};S.goals.push(ng);if(items[0])S.openG.add(ng.id+"|"+items[0].group)}else Object.assign(g,o);
-        save();closeSheet();S.tab="goals";render();toast(isNew?(useCanho?`Đã tạo danh sách ${CANHO.length} món`:"Đã tạo mục chi"):"Đã lưu");
+        save();closeSheet();S.tab="spend";render();toast(isNew?(useCanho?`Đã tạo danh sách ${CANHO.length} món`:"Đã tạo mục chi"):"Đã lưu");
         if(isNew&&!useCanho){const ng=S.goals[S.goals.length-1];setTimeout(()=>itemSheet(ng),250)}
         return}
       const n=Math.max(1,Math.min(1000,parseInt($("#gN").value)||60));
       const o={title,days:n,start:$("#gStart").value||TODAY(),why:$("#gWhy").value.trim(),steps:cleanSteps(d.steps),updatedAt:Date.now()};
       if(isNew)S.goals.push({id:uid(),checks:[],createdAt:Date.now(),...o});else Object.assign(g,o);
       save();closeSheet();S.tab="goals";render();toast(isNew?`Đã đặt mục tiêu ${n} ngày`:"Đã lưu")});
-    if(!isNew)$("#gDel").addEventListener("click",()=>{const i=S.goals.indexOf(g);S.goals.splice(i,1);save();closeSheet();render();toast("Đã xoá mục tiêu",()=>{S.goals.splice(i,0,g);save();render()})});
+    if(!isNew)$("#gDel").addEventListener("click",()=>{const i=S.goals.indexOf(g);S.goals.splice(i,1);save();closeSheet();render();toast(isBuy(g)?"Đã xoá mục chi":"Đã xoá mục tiêu",()=>{S.goals.splice(i,0,g);save();render()})});
     paint();if(isNew)setTimeout(()=>$("#gTitle").focus(),60);
   });
 }
