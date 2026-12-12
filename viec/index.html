@@ -386,7 +386,8 @@ const COLS=["tasks","habits","goals"];let db=null;
 const stable=v=>Array.isArray(v)?"["+v.map(stable).join(",")+"]":v&&typeof v==="object"?"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join(",")+"}":JSON.stringify(v);
 const LAST={tasks:new Map(),habits:new Map(),goals:new Map()};
 function save(){
-  lsSave();if(!db)return;
+  if(!db)stampChanges();
+  lsSave();if(!db){if(GH.token())schedSync();return}
   for(const k of COLS){
     const cur=new Map(S[k].map(x=>[x.id,x]));
     for(const [id,x] of cur){const js=stable(x);if(LAST[k].get(id)!==js){LAST[k].set(id,js);db.collection(k).doc(id).set(JSON.parse(JSON.stringify(x))).catch(()=>toast("Chưa lưu được, kiểm tra mạng rồi thử lại."))}}
@@ -398,11 +399,11 @@ function seed(){
   /* vài mục mẫu để Sếp thấy cách dùng; xoá thoải mái */
   const t=TODAY(),m=addDays(t,1);
   S.tasks=[
-    {id:uid(),title:"Gọi lại cho nhà cung cấp chốt giá",date:m,time:"09:00",important:true,note:"Hỏi thêm phí vận chuyển",done:false,createdAt:Date.now(),steps:[{id:uid(),text:"Xem lại báo giá cũ",done:false},{id:uid(),text:"Gọi điện, ghi giá mới",done:false},{id:uid(),text:"Báo lại kế toán",done:false}]},
-    {id:uid(),title:"Đi ngân hàng",date:addDays(t,3),time:"",important:false,note:"",done:false,createdAt:Date.now(),steps:[]}
+    {id:uid(),title:"Gọi lại cho nhà cung cấp chốt giá",date:m,time:"09:00",important:true,note:"Hỏi thêm phí vận chuyển",done:false,createdAt:Date.now(),sample:true,steps:[{id:uid(),text:"Xem lại báo giá cũ",done:false},{id:uid(),text:"Gọi điện, ghi giá mới",done:false},{id:uid(),text:"Báo lại kế toán",done:false}]},
+    {id:uid(),title:"Đi ngân hàng",date:addDays(t,3),time:"",important:false,note:"",done:false,createdAt:Date.now(),sample:true,steps:[]}
   ];
-  S.habits=[{id:uid(),title:"Uống thuốc",time:"07:30",days:[0,1,2,3,4,5,6],done:[],createdAt:Date.now()},{id:uid(),title:"Đọc sách 20 trang",time:"21:30",days:[0,1,2,3,4,5,6],done:[],createdAt:Date.now()}];
-  S.goals=[{id:uid(),title:"Giảm 5 kg",start:t,days:60,why:"Ăn ít tinh bột buổi tối, đi bộ 30 phút",steps:[{id:uid(),text:"Cân lần đầu, ghi số",done:false},{id:uid(),text:"Mua giày đi bộ",done:false}],checks:[],createdAt:Date.now()}];
+  S.habits=[{id:uid(),title:"Uống thuốc",time:"07:30",days:[0,1,2,3,4,5,6],done:[],createdAt:Date.now(),sample:true},{id:uid(),title:"Đọc sách 20 trang",time:"21:30",days:[0,1,2,3,4,5,6],done:[],createdAt:Date.now(),sample:true}];
+  S.goals=[{id:uid(),title:"Giảm 5 kg",start:t,days:60,why:"Ăn ít tinh bột buổi tối, đi bộ 30 phút",steps:[{id:uid(),text:"Cân lần đầu, ghi số",done:false},{id:uid(),text:"Mua giày đi bộ",done:false}],checks:[],createdAt:Date.now(),sample:true}];
   save();try{localStorage.setItem(LS+"-seeded","1")}catch(_){}
 }
 function mergeSnap(k,docs){
@@ -411,10 +412,72 @@ function mergeSnap(k,docs){
     .sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
   LAST[k]=new Map(S[k].map(x=>[x.id,stable(x)]));
 }
+/* ---------- đồng bộ qua GitHub (app cài trên máy, không chạy trong Claude) ---------- */
+const GH={token:()=>{try{return localStorage.getItem(LS+"-ghtoken")||""}catch(_){return ""}},gist:()=>{try{return localStorage.getItem(LS+"-gist")||""}catch(_){return ""}}};
+const GFILE="viec-can-lam.json",GDESC="Việc cần làm – đồng bộ";
+let STAMP=new Map(),TOMB={},sTimer=null,syncing=false,again=false;
+const noU=x=>{const {_u,...r}=x;return stable(r)};
+function initStamps(){STAMP=new Map();for(const k of COLS)for(const x of S[k])STAMP.set(k+":"+x.id,noU(x));try{TOMB=JSON.parse(localStorage.getItem(LS+"-tomb")||"{}")}catch(_){TOMB={}}}
+function stampChanges(){
+  const now=Date.now(),seen=new Set();
+  for(const k of COLS)for(const x of S[k]){const key=k+":"+x.id,js=noU(x);seen.add(key);if(STAMP.get(key)!==js){STAMP.set(key,js);x._u=now}}
+  for(const key of [...STAMP.keys()])if(!seen.has(key)){STAMP.delete(key);TOMB[key]=now}
+  try{localStorage.setItem(LS+"-tomb",JSON.stringify(TOMB))}catch(_){}
+}
+async function gh(path,opt={}){
+  const r=await fetch("https://api.github.com"+path,{...opt,headers:{Authorization:"Bearer "+GH.token(),Accept:"application/vnd.github+json","Content-Type":"application/json"}});
+  if(r.status===401||r.status===403)throw new Error("auth");
+  if(!r.ok)throw new Error("http "+r.status);
+  return r.json();
+}
+const payload=()=>JSON.stringify({app:"viec-can-lam",v:1,tasks:S.tasks,habits:S.habits,goals:S.goals,tomb:TOMB});
+function schedSync(){clearTimeout(sTimer);sTimer=setTimeout(syncNow,1500)}
+async function syncNow(manual){
+  if(!GH.token()||!GH.gist()||CLOUD)return;
+  if(syncing){again=true;return}syncing=true;
+  try{
+    const g=await gh("/gists/"+GH.gist());
+    const f=g.files&&g.files[GFILE];let rem={};
+    if(f){let txt=f.content;if(f.truncated)txt=await (await fetch(f.raw_url)).text();try{rem=JSON.parse(txt||"{}")}catch(_){rem={}}}
+    const before=stable(JSON.parse(payload()));
+    const tomb={...(rem.tomb||{})};for(const [k,v] of Object.entries(TOMB))tomb[k]=Math.max(tomb[k]||0,v);TOMB=tomb;
+    let changed=false;
+    for(const k of COLS){
+      const map=new Map(S[k].map(x=>[x.id,x]));
+      for(const r of (rem[k]||[])){const l=map.get(r.id);
+        if(!l)map.set(r.id,r);else if((r._u||0)>(l._u||0)){for(const key of Object.keys(l))delete l[key];Object.assign(l,r);changed=true}}
+      const arr=[...map.values()].filter(x=>!(TOMB[k+":"+x.id]>=(x._u||0)));
+      if(arr.length!==S[k].length||arr.some((x,i)=>x!==S[k][i]))changed=true;
+      S[k]=arr.sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+    }
+    initStamps();try{localStorage.setItem(LS+"-tomb",JSON.stringify(TOMB))}catch(_){}
+    lsSave();if(changed)render();
+    const mine=payload();
+    if(stable(JSON.parse(mine))!==stable({app:"viec-can-lam",v:1,tasks:rem.tasks||[],habits:rem.habits||[],goals:rem.goals||[],tomb:rem.tomb||{}}))
+      await gh("/gists/"+GH.gist(),{method:"PATCH",body:JSON.stringify({files:{[GFILE]:{content:mine}}})});
+    try{localStorage.setItem(LS+"-synced",Date.now())}catch(_){}
+    if(manual)toast("Đã đồng bộ xong");
+  }catch(e){if(manual||e.message==="auth")toast(e.message==="auth"?"Mã GitHub sai hoặc đã hết hạn. Vào nút ⋯ để nhập lại.":"Chưa đồng bộ được, kiểm tra mạng.")}
+  finally{syncing=false;if(again){again=false;schedSync()}}
+}
+async function ghConnect(token){
+  try{localStorage.setItem(LS+"-ghtoken",token)}catch(_){}
+  try{
+    let id="",found=false;
+    for(let page=1;page<=5&&!id;page++){const list=await gh("/gists?per_page=100&page="+page);const hit=list.find(x=>x.description===GDESC&&x.files&&x.files[GFILE]);if(hit){id=hit.id;found=true}if(list.length<100)break}
+    if(!id){const g=await gh("/gists",{method:"POST",body:JSON.stringify({description:GDESC,public:false,files:{[GFILE]:{content:payload()}}})});id=g.id}
+    if(found){for(const k of COLS)S[k]=S[k].filter(x=>!x.sample);initStamps();lsSave()} /* máy thứ hai: bỏ việc mẫu để khỏi trùng */
+    localStorage.setItem(LS+"-gist",id);
+    await syncNow();return true;
+  }catch(e){try{localStorage.removeItem(LS+"-ghtoken")}catch(_){}toast(e.message==="auth"?"Mã không đúng hoặc chưa tích quyền gist.":"Chưa kết nối được GitHub, kiểm tra mạng.");return false}
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)syncNow()});
+setInterval(()=>syncNow(),60000);
+
 const CLOUD=!!window.claude;
 S.mode=CLOUD?"loading":"local";S.ready=!CLOUD;
 async function boot(){
-  if(!CLOUD){load();seed();render();return}
+  if(!CLOUD){load();initStamps();seed();render();syncNow();return}
   let cap=null;
   try{cap=await Promise.race([window.claude.use("db"),new Promise(r=>setTimeout(()=>r(null),10000))])}catch(_){cap=null}
   const fallback=()=>{db=null;S.mode="local";S.ready=true;load();render();toast("Chưa kết nối được kho chung, đang dùng dữ liệu trên máy này.")};
@@ -531,6 +594,7 @@ function renderToday(){
   return h+`</div></div>`;
 }
 function backupNag(){
+  if(!CLOUD&&GH.token())return "";
   if(S.mode==="cloud")return (S.tasks.length+S.habits.length+S.goals.length)?"":`<section class="card nudge"><div class="h">Chuyển việc từ app cũ sang đây</div><p>Trên app Việc cần làm cũ ở điện thoại, bấm nút ⋯ rồi "Tạo bản sao lưu", gửi file cho mình. Ở đây bấm nút ⋯ rồi "Nhập từ bản sao lưu" và chọn file đó. Từ giờ ghi ở máy nào cũng thấy ở máy kia.</p></section>`;
   const n=S.tasks.length+S.habits.length+S.goals.length;
   const g=k=>{try{return +localStorage.getItem(LS+k)||0}catch(_){return 0}};
@@ -680,7 +744,7 @@ function render(){
   const TT={today:"Hôm nay",tomorrow:"Ngày mai",upcoming:"Sắp tới",goals:"Mục tiêu",spend:"Mục chi"};
   $("#h1").textContent=DESK.matches?TT[S.tab]:"Việc cần làm";
   if(!S.ready){$("#main").innerHTML=`<div class="empty"><div class="big">${I("clock")}</div><p>Đang tải sổ việc…</p></div>`;return}
-  $(".foot").textContent=S.mode==="cloud"?"Dữ liệu lưu trong Claude, tự đồng bộ giữa điện thoại và máy tính.":"Dữ liệu chỉ lưu trên máy này. Nhớ sao lưu thỉnh thoảng.";
+  $(".foot").textContent=S.mode==="cloud"?"Dữ liệu lưu trong Claude, tự đồng bộ giữa điện thoại và máy tính.":GH.token()?"Đang đồng bộ qua GitHub giữa điện thoại và máy tính.":"Dữ liệu chỉ lưu trên máy này. Bấm nút ⋯ để bật đồng bộ với máy khác.";
   $("#main").innerHTML=S.tab==="today"?renderToday():S.tab==="tomorrow"?renderTomorrow():S.tab==="upcoming"?renderUpcoming():S.tab==="spend"?renderSpend():renderGoals();
   $("#fab").innerHTML=S.tab==="goals"?`${I("plus")}Thêm mục tiêu`:S.tab==="spend"?`${I("plus")}Thêm mục chi`:`${I("plus")}Thêm việc`;
 }
@@ -983,16 +1047,25 @@ function icsHabit(h){
 /* ---------- sao lưu ---------- */
 function moreSheet(){
   const lb=+(localStorage.getItem(LS+"-backup")||0);
-  openSheet(`<div class="sh-top"><h2>Sao lưu</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
+  openSheet(`<div class="sh-top"><h2>${CLOUD?"Sao lưu":"Sao lưu và đồng bộ"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
     <p class="ptext">${S.mode==="cloud"?"Sổ việc lưu trong Claude và tự đồng bộ giữa các máy. Muốn đưa việc từ app cũ trên điện thoại sang, bấm Nhập và chọn file sao lưu của app cũ.":"Mọi việc nằm ngay trên máy này. Thỉnh thoảng tạo một bản sao lưu, cất vào Tệp hoặc gửi Zalo cho mình. Đổi máy thì mở app trên máy mới rồi bấm Nhập."}</p>
     <div class="menu"><button class="btn2" id="mExp">${I("down")}${CLOUD?"Sao chép bản sao lưu":"Tạo bản sao lưu"}</button><button class="btn2" id="mImp">${I("up")}Nhập từ bản sao lưu</button>
     <button class="btn2" id="mHab">${I("repeat")}Sửa việc mỗi ngày</button></div>
+    ${CLOUD?"":GH.token()?`<div class="lbl">${I("repeat")}Đồng bộ điện thoại và máy tính</div>
+      <p class="ptext" style="margin:0 0 8px">Đang bật, qua GitHub.${+localStorage.getItem(LS+"-synced")?" Lần cuối: "+new Date(+localStorage.getItem(LS+"-synced")).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})+".":""}</p>
+      <div class="acts"><button class="btn2" id="gSyncNow">${I("repeat")}Đồng bộ ngay</button><button class="btn2" id="gOff">Tắt đồng bộ</button></div>`
+    :`<div class="lbl">${I("repeat")}Đồng bộ điện thoại và máy tính</div>
+      <p class="ptext" style="margin:0 0 8px">Làm một lần trên mỗi máy: <a href="https://github.com/settings/tokens/new?scopes=gist&description=Viec%20can%20lam" target="_blank" rel="noopener" style="color:var(--goal);font-weight:600">bấm vào đây để tạo mã GitHub</a>, chọn hạn "No expiration", bấm "Generate token", chép mã rồi dán vào ô dưới. Máy thứ hai dán cùng mã đó.</p>
+      <div class="row2"><input class="inp" id="gTok" type="password" autocomplete="off" placeholder="Dán mã ghp_..."><button class="primary" id="gOn">Bật</button></div>`}
     <p class="ptext" style="margin-top:12px;font-size:13px">${lb?"Sao lưu gần nhất: "+new Date(lb).toLocaleDateString("vi-VN")+".":"Chưa sao lưu lần nào."} Nhập không xoá cái đang có, chỉ thêm cái còn thiếu.</p>
     <input type="file" id="mFile" accept=".json,application/json" hidden>`,root=>{
     root.querySelector("[data-x]").addEventListener("click",closeSheet);
     $("#mExp").addEventListener("click",doExport);
     $("#mImp").addEventListener("click",()=>$("#mFile").click());
     $("#mHab").addEventListener("click",habitList);
+    if($("#gOn"))$("#gOn").addEventListener("click",async()=>{const v=$("#gTok").value.trim();if(!v){$("#gTok").focus();return}$("#gOn").disabled=true;$("#gOn").textContent="Đang bật…";if(await ghConnect(v)){closeSheet();render();toast("Đã bật đồng bộ. Làm tương tự trên máy kia.")}else{$("#gOn").disabled=false;$("#gOn").textContent="Bật"}});
+    if($("#gSyncNow"))$("#gSyncNow").addEventListener("click",()=>{closeSheet();syncNow(true)});
+    if($("#gOff"))$("#gOff").addEventListener("click",()=>{try{localStorage.removeItem(LS+"-ghtoken");localStorage.removeItem(LS+"-gist")}catch(_){}closeSheet();render();toast("Đã tắt đồng bộ trên máy này")});
     $("#mFile").addEventListener("change",async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(d.app!=="viec-can-lam")throw 0;
       let n=0;for(const k of ["tasks","habits","goals"]){const have=new Set(S[k].map(x=>x.id));(d[k]||[]).forEach(x=>{if(!have.has(x.id)){S[k].push(x);n++}})}
       save();closeSheet();render();toast(n?`Đã nhập thêm ${n} mục`:"Không có gì mới để nhập")}catch(_){toast("File này không phải bản sao lưu của Việc cần làm.")}});
