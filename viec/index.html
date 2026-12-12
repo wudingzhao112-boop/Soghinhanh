@@ -14,6 +14,7 @@
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/png" href="icon-192.png">
 <title>Việc cần làm</title>
+<meta name="claude:search" content="Sổ việc cá nhân bằng tiếng Việt: ghi việc hôm nay, ngày mai và sắp tới kèm các bước thực hiện, việc lặp lại mỗi ngày, mục tiêu theo số ngày và mục chi tự cộng tiền. Giống một ứng dụng danh sách việc cần làm, thẻ trắng nền sáng, thanh mục dưới đáy trên điện thoại và bên trái trên máy tính.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
 <style>
@@ -377,11 +378,23 @@ function dayLabel(k){
 
 /* ---------- dữ liệu ---------- */
 const LS="viec-can-lam";
-const S={tasks:[],habits:[],goals:[],tab:"today",open:new Set(),openG:new Set(),showDone:false};
+const S={mode:"local",ready:true,tasks:[],habits:[],goals:[],tab:"today",open:new Set(),openG:new Set(),showDone:false};
 function load(){try{const d=JSON.parse(localStorage.getItem(LS)||"null");if(d){S.tasks=d.tasks||[];S.habits=d.habits||[];S.goals=d.goals||[]}}catch(_){}}
-function save(){try{localStorage.setItem(LS,JSON.stringify({v:1,tasks:S.tasks,habits:S.habits,goals:S.goals}))}catch(_){toast("Máy hết chỗ lưu, hãy sao lưu và xoá bớt việc cũ.")}}
-load();
-if(!S.tasks.length&&!S.habits.length&&!S.goals.length&&!localStorage.getItem(LS+"-seeded")){
+function lsSave(){try{localStorage.setItem(LS,JSON.stringify({v:1,tasks:S.tasks,habits:S.habits,goals:S.goals}))}catch(_){if(S.mode!=="cloud")toast("Máy hết chỗ lưu, hãy sao lưu và xoá bớt việc cũ.")}}
+/* đồng bộ: khi mở trong Claude thì mỗi việc / mục tiêu là một bản ghi trong kho chung, máy nào cũng thấy */
+const COLS=["tasks","habits","goals"];let db=null;
+const stable=v=>Array.isArray(v)?"["+v.map(stable).join(",")+"]":v&&typeof v==="object"?"{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stable(v[k])).join(",")+"}":JSON.stringify(v);
+const LAST={tasks:new Map(),habits:new Map(),goals:new Map()};
+function save(){
+  lsSave();if(!db)return;
+  for(const k of COLS){
+    const cur=new Map(S[k].map(x=>[x.id,x]));
+    for(const [id,x] of cur){const js=stable(x);if(LAST[k].get(id)!==js){LAST[k].set(id,js);db.collection(k).doc(id).set(JSON.parse(JSON.stringify(x))).catch(()=>toast("Chưa lưu được, kiểm tra mạng rồi thử lại."))}}
+    for(const id of [...LAST[k].keys()])if(!cur.has(id)){LAST[k].delete(id);db.collection(k).doc(id).delete().catch(()=>{})}
+  }
+}
+function seed(){
+  if(S.tasks.length||S.habits.length||S.goals.length||localStorage.getItem(LS+"-seeded"))return;
   /* vài mục mẫu để Sếp thấy cách dùng; xoá thoải mái */
   const t=TODAY(),m=addDays(t,1);
   S.tasks=[
@@ -392,7 +405,30 @@ if(!S.tasks.length&&!S.habits.length&&!S.goals.length&&!localStorage.getItem(LS+
   S.goals=[{id:uid(),title:"Giảm 5 kg",start:t,days:60,why:"Ăn ít tinh bột buổi tối, đi bộ 30 phút",steps:[{id:uid(),text:"Cân lần đầu, ghi số",done:false},{id:uid(),text:"Mua giày đi bộ",done:false}],checks:[],createdAt:Date.now()}];
   save();try{localStorage.setItem(LS+"-seeded","1")}catch(_){}
 }
-
+function mergeSnap(k,docs){
+  const old=new Map(S[k].map(x=>[x.id,x]));
+  S[k]=docs.map(d=>{const v=JSON.parse(JSON.stringify(d.data()));v.id=v.id||d.id;const o=old.get(v.id);if(o){for(const key of Object.keys(o))delete o[key];return Object.assign(o,v)}return v})
+    .sort((a,b)=>(a.createdAt||0)-(b.createdAt||0));
+  LAST[k]=new Map(S[k].map(x=>[x.id,stable(x)]));
+}
+const CLOUD=!!window.claude;
+S.mode=CLOUD?"loading":"local";S.ready=!CLOUD;
+async function boot(){
+  if(!CLOUD){load();seed();render();return}
+  let cap=null;
+  try{cap=await Promise.race([window.claude.use("db"),new Promise(r=>setTimeout(()=>r(null),10000))])}catch(_){cap=null}
+  const fallback=()=>{db=null;S.mode="local";S.ready=true;load();render();toast("Chưa kết nối được kho chung, đang dùng dữ liệu trên máy này.")};
+  if(!cap){fallback();return}
+  db=cap;S.mode="cloud";
+  const got=new Set();const timer=setTimeout(()=>{if(got.size<COLS.length)fallback()},10000);
+  for(const k of COLS){
+    db.collection(k).onSnapshot(snap=>{
+      if(!db)return;
+      mergeSnap(k,snap.docs);got.add(k);
+      if(got.size===COLS.length){clearTimeout(timer);if(!S.ready){S.ready=true}lsSave();render()}
+    },()=>{clearTimeout(timer);if(S.mode!=="local")fallback()});
+  }
+}
 /* ---------- tính toán ---------- */
 const openTasks=()=>S.tasks.filter(t=>!t.done);
 const sortList=a=>a.some(x=>x.order!=null)?a.sort((x,y)=>((x.order??1e15)-(y.order??1e15))||byTime(x,y)):a.sort(byTime);
@@ -455,7 +491,7 @@ function taskCard(t,{late=false}={}){
       <div class="acts">
         <button class="btn2" data-act="edit">${I("edit")}Sửa</button>
         ${t.done?"":`<button class="btn2" data-act="move">${I("move")}Dời ngày</button>`}
-        ${t.date&&!t.done?`<button class="btn2" data-act="ics">${I("bell")}Nhắc trong Lịch</button>`:""}
+        ${t.date&&!t.done&&!CLOUD?`<button class="btn2" data-act="ics">${I("bell")}Nhắc trong Lịch</button>`:""}
       </div>
     </div>`:""}
   </article>`;
@@ -495,6 +531,7 @@ function renderToday(){
   return h+`</div></div>`;
 }
 function backupNag(){
+  if(S.mode==="cloud")return (S.tasks.length+S.habits.length+S.goals.length)?"":`<section class="card nudge"><div class="h">Chuyển việc từ app cũ sang đây</div><p>Trên app Việc cần làm cũ ở điện thoại, bấm nút ⋯ rồi "Tạo bản sao lưu", gửi file cho mình. Ở đây bấm nút ⋯ rồi "Nhập từ bản sao lưu" và chọn file đó. Từ giờ ghi ở máy nào cũng thấy ở máy kia.</p></section>`;
   const n=S.tasks.length+S.habits.length+S.goals.length;
   const g=k=>{try{return +localStorage.getItem(LS+k)||0}catch(_){return 0}};
   const lb=g("-backup"),first=g("-first")||(()=>{try{localStorage.setItem(LS+"-first",Date.now())}catch(_){}return Date.now()})();
@@ -642,6 +679,8 @@ function render(){
   $("#tabs").innerHTML=`<div class="brand"><span class="logo">${I("check")}</span>Việc cần làm</div>`+tabs.map(([id,l,c,bad,ic])=>`<button role="tab" aria-selected="${S.tab===id}" data-tab="${id}">${I(ic)}${l}${c?`<b class="${bad?"bad":""}">${c}</b>`:""}</button>`).join("");
   const TT={today:"Hôm nay",tomorrow:"Ngày mai",upcoming:"Sắp tới",goals:"Mục tiêu",spend:"Mục chi"};
   $("#h1").textContent=DESK.matches?TT[S.tab]:"Việc cần làm";
+  if(!S.ready){$("#main").innerHTML=`<div class="empty"><div class="big">${I("clock")}</div><p>Đang tải sổ việc…</p></div>`;return}
+  $(".foot").textContent=S.mode==="cloud"?"Dữ liệu lưu trong Claude, tự đồng bộ giữa điện thoại và máy tính.":"Dữ liệu chỉ lưu trên máy này. Nhớ sao lưu thỉnh thoảng.";
   $("#main").innerHTML=S.tab==="today"?renderToday():S.tab==="tomorrow"?renderTomorrow():S.tab==="upcoming"?renderUpcoming():S.tab==="spend"?renderSpend():renderGoals();
   $("#fab").innerHTML=S.tab==="goals"?`${I("plus")}Thêm mục tiêu`:S.tab==="spend"?`${I("plus")}Thêm mục chi`:`${I("plus")}Thêm việc`;
 }
@@ -834,15 +873,15 @@ function habitSheet(h){
     <input class="inp" type="time" id="hTime" value="${esc(d.time)}">
     <div class="lbl">Những ngày nào</div>
     <div class="chips" id="hDays">${[1,2,3,4,5,6,0].map(x=>`<button class="chip sm" data-wd="${x}" aria-pressed="${d.days.includes(x)}">${WS[x]}</button>`).join("")}</div>
-    <div class="lbl">${I("bell")}Nhắc trên điện thoại</div>
+    ${CLOUD?"":`<div class="lbl">${I("bell")}Nhắc trên điện thoại</div>
     <p class="ptext" style="margin:0 0 8px">Bấm nút dưới, điện thoại mở Lịch để thêm một lời nhắc lặp lại đúng giờ này. Chỉ cần làm một lần.</p>
-    <button class="btn2" id="hIcs">${I("bell")}Đặt nhắc trong Lịch</button>
+    <button class="btn2" id="hIcs">${I("bell")}Đặt nhắc trong Lịch</button>`}
     <div class="sh-acts">${isNew?"":`<button class="ghost danger" id="hDel">${I("trash")}Xoá</button>`}<span class="sp"></span><button class="primary" id="hSave">${I("check")}Lưu</button></div>`,root=>{
     root.querySelector("[data-x]").addEventListener("click",closeSheet);
     root.querySelectorAll("[data-sg]").forEach(b=>b.addEventListener("click",()=>{$("#hTitle").value=b.dataset.sg;$("#hTitle").focus()}));
     $("#hDays").addEventListener("click",e=>{const b=e.target.closest("[data-wd]");if(!b)return;const x=+b.dataset.wd,i=d.days.indexOf(x);i>=0?d.days.splice(i,1):d.days.push(x);if(!d.days.length)d.days.push(x);b.setAttribute("aria-pressed",d.days.includes(x));root.querySelectorAll("[data-wd]").forEach(c=>c.setAttribute("aria-pressed",d.days.includes(+c.dataset.wd)))});
     const collect=()=>{const title=$("#hTitle").value.trim();if(!title){$("#hTitle").classList.add("err");$("#eH").hidden=false;$("#hTitle").focus();return null}return {title,time:$("#hTime").value,days:[...d.days].sort()}};
-    $("#hIcs").addEventListener("click",()=>{const o=collect();if(!o)return;if(!o.time){toast("Chọn giờ trước để đặt nhắc.");$("#hTime").focus();return}icsHabit(o)});
+    if($("#hIcs"))$("#hIcs").addEventListener("click",()=>{const o=collect();if(!o)return;if(!o.time){toast("Chọn giờ trước để đặt nhắc.");$("#hTime").focus();return}icsHabit(o)});
     $("#hSave").addEventListener("click",()=>{const o=collect();if(!o)return;if(isNew)S.habits.push({id:uid(),done:[],createdAt:Date.now(),...o});else Object.assign(h,o);save();closeSheet();S.tab="today";render();toast(isNew?"Đã thêm vào Việc mỗi ngày":"Đã lưu")});
     if(!isNew)$("#hDel").addEventListener("click",()=>{const i=S.habits.indexOf(h);S.habits.splice(i,1);save();closeSheet();render();toast("Đã xoá "+h.title,()=>{S.habits.splice(i,0,h);save();render()})});
     if(isNew)setTimeout(()=>$("#hTitle").focus(),60);
@@ -945,8 +984,8 @@ function icsHabit(h){
 function moreSheet(){
   const lb=+(localStorage.getItem(LS+"-backup")||0);
   openSheet(`<div class="sh-top"><h2>Sao lưu</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
-    <p class="ptext">Mọi việc nằm ngay trên máy này. Thỉnh thoảng tạo một bản sao lưu, cất vào Tệp hoặc gửi Zalo cho mình. Đổi máy thì mở app trên máy mới rồi bấm Nhập.</p>
-    <div class="menu"><button class="btn2" id="mExp">${I("down")}Tạo bản sao lưu</button><button class="btn2" id="mImp">${I("up")}Nhập từ bản sao lưu</button>
+    <p class="ptext">${S.mode==="cloud"?"Sổ việc lưu trong Claude và tự đồng bộ giữa các máy. Muốn đưa việc từ app cũ trên điện thoại sang, bấm Nhập và chọn file sao lưu của app cũ.":"Mọi việc nằm ngay trên máy này. Thỉnh thoảng tạo một bản sao lưu, cất vào Tệp hoặc gửi Zalo cho mình. Đổi máy thì mở app trên máy mới rồi bấm Nhập."}</p>
+    <div class="menu"><button class="btn2" id="mExp">${I("down")}${CLOUD?"Sao chép bản sao lưu":"Tạo bản sao lưu"}</button><button class="btn2" id="mImp">${I("up")}Nhập từ bản sao lưu</button>
     <button class="btn2" id="mHab">${I("repeat")}Sửa việc mỗi ngày</button></div>
     <p class="ptext" style="margin-top:12px;font-size:13px">${lb?"Sao lưu gần nhất: "+new Date(lb).toLocaleDateString("vi-VN")+".":"Chưa sao lưu lần nào."} Nhập không xoá cái đang có, chỉ thêm cái còn thiếu.</p>
     <input type="file" id="mFile" accept=".json,application/json" hidden>`,root=>{
@@ -960,6 +999,8 @@ function moreSheet(){
   });
 }
 function doExport(){
+      if(CLOUD){const body=JSON.stringify({app:"viec-can-lam",v:1,tasks:S.tasks,habits:S.habits,goals:S.goals});
+        navigator.clipboard.writeText(body).then(()=>{try{localStorage.setItem(LS+"-backup",Date.now())}catch(_){}closeSheet();toast("Đã chép bản sao lưu, dán vào Ghi chú hoặc Zalo để cất.")}).catch(()=>toast("Máy này không cho chép, thử lại trên máy khác."));return}
       const name=`viec-can-lam-${TODAY()}.json`,body=JSON.stringify({app:"viec-can-lam",v:1,tasks:S.tasks,habits:S.habits,goals:S.goals},null,1);
       const file=new File([body],name,{type:"application/json"});
       const done=()=>{try{localStorage.setItem(LS+"-backup",Date.now())}catch(_){}closeSheet();render();toast("Đã tạo bản sao lưu")};
@@ -988,7 +1029,7 @@ let lastDay=TODAY();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&TODAY()!==lastDay){lastDay=TODAY();render()}});
 setInterval(()=>{if(TODAY()!==lastDay){lastDay=TODAY();render()}},60000);
 
-render();
+render();boot();
 if("serviceWorker" in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js").catch(()=>{});
 </script>
 </body>
