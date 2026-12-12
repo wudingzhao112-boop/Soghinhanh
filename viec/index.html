@@ -123,7 +123,7 @@ body.dragon{-webkit-user-select:none;user-select:none;overflow:hidden}
 
 /* việc mỗi ngày */
 .habits{padding:4px 12px}
-.hab{display:flex;align-items:center;gap:10px;min-height:52px;border-bottom:1px solid var(--line)}
+.hab{display:flex;align-items:center;gap:10px;min-height:52px;padding:8px 0;border-bottom:1px solid var(--line)}
 .hab:last-child{border-bottom:0}
 .hab .ck[aria-checked="true"]{color:var(--habit)}
 .hab .ck[aria-checked="true"] span{background:var(--habit);border-color:var(--habit)}
@@ -131,6 +131,16 @@ body.dragon{-webkit-user-select:none;user-select:none;overflow:hidden}
 .hab .nm div{font-weight:500}
 .hab.done .nm div{color:var(--muted);text-decoration:line-through}
 .hab .sub{font-size:12px;color:var(--text-2);display:flex;gap:8px;flex-wrap:wrap}
+.hab .cue{font-size:12px;color:var(--text-2);display:block;width:100%;line-height:1.4}
+.hab .miss{font-size:12px;color:var(--imp);font-weight:600;display:inline-flex;gap:4px;align-items:center}
+.hab .miss svg.i{width:13px;height:13px}
+.wk{display:flex;gap:3px;margin-top:4px}
+.wk i{width:10px;height:10px;border-radius:3px;background:var(--line);display:block}
+.wk i.d{background:var(--habit)}
+.wk i.o{background:transparent;border:1px dashed var(--line-2)}
+.who{font-size:13px;color:var(--text-2);margin:-2px 0 8px;line-height:1.5}
+.who b{color:var(--habit);font-weight:600}
+.tip{font-size:12px;color:var(--text-2);background:var(--habit-soft);border-radius:8px;padding:8px 10px;margin-top:6px}
 .hab .tm{font-size:13px;color:var(--text-2);font-variant-numeric:tabular-nums}
 
 /* mục tiêu */
@@ -561,16 +571,31 @@ function taskCard(t,{late=false}={}){
 }
 function empty(icon,text,btn,act){return `<div class="empty"><div class="big">${I(icon)}</div><p>${text}</p>${btn?`<button class="btn2" data-act="${act}">${I("plus")}${btn}</button>`:""}</div>`}
 
+function habSub(h,k,on,st){
+  const days=h.days||[0,1,2,3,4,5,6],set=new Set(h.done||[]);
+  /* không bỏ 2 ngày liền: lần gần nhất phải làm trước hôm nay mà chưa làm */
+  let prev=addDays(k,-1);for(let i=0;i<7&&!days.includes(dOf(prev).getDay());i++)prev=addDays(prev,-1);
+  const missed=!on&&days.includes(dOf(prev).getDay())&&!set.has(prev)&&(h.createdAt||0)<dOf(prev).getTime();
+  let wk="";for(let i=6;i>=0;i--){const d=addDays(k,-i);wk+=`<i class="${set.has(d)?"d":days.includes(dOf(d).getDay())?"":"o"}" title="${dm(d)}"></i>`}
+  const bits=[];
+  if(h.cue)bits.push(`<span class="cue">Sau khi ${esc(h.cue)}</span>`);
+  if(h.mini&&!on)bits.push(`<span class="cue">Bận thì: ${esc(h.mini)}</span>`);
+  if(missed)bits.push(`<span class="miss">${I("alert")}Hôm qua đã lỡ, hôm nay đừng bỏ</span>`);
+  else if(st>=2)bits.push(`<span>${st} ngày liền</span>`);
+  return `${bits.length?`<div class="sub">${bits.join("")}</div>`:""}<div class="wk" aria-label="7 ngày gần nhất">${wk}</div>`;
+}
 function habitsBlock(k){
   const hs=habitsOn(k).sort((a,b)=>(a.time||"99").localeCompare(b.time||"99"));
   const gs=S.goals.filter(g=>{if(isBuy(g))return false;const x=goalInfo(g);return !x.ended&&!x.notStarted});
-  if(!hs.length&&!gs.length)return `<div class="grp">Việc mỗi ngày<span class="sp"></span><button class="linkbtn" data-act="newhabit">${I("plus")}Thêm</button></div>
-    <div class="card" style="padding:14px;font-size:14px;color:var(--text-2)">Thêm những việc lặp lại như uống thuốc, đọc sách. Mỗi ngày tích một lần, app đếm chuỗi ngày liền.</div>`;
+  if(!hs.length&&!gs.length)return `<div class="grp">Thói quen mỗi ngày<span class="sp"></span><button class="linkbtn" data-act="newhabit">${I("plus")}Thêm</button></div>
+    <div class="card" style="padding:14px;font-size:14px;color:var(--text-2)">Tạo thói quen mới theo sách Atomic Habits: bắt đầu thật nhỏ, gắn vào một việc quen thuộc, mỗi ngày tích một lần.</div>`;
   const doneH=hs.filter(h=>(h.done||[]).includes(k)).length;
-  return `<div class="grp">Việc mỗi ngày <small>${doneH}/${hs.length}</small><span class="sp"></span><button class="linkbtn" data-act="habits">Sửa</button></div>
+  const whos=[...new Set(S.habits.map(h=>(h.who||"").trim()).filter(Boolean))];
+  return `<div class="grp">Thói quen mỗi ngày <small>${doneH}/${hs.length}</small><span class="sp"></span><button class="linkbtn" data-act="newhabit">${I("plus")}Thêm</button><button class="linkbtn" data-act="habits">Sửa</button></div>
+  ${whos.length?`<div class="who">Mình là ${whos.map(w=>`<b>${esc(w)}</b>`).join(", ")}</div>`:""}
   ${hs.length?`<div class="card habits">${hs.map(h=>{const on=(h.done||[]).includes(k),st=streak(h);return `<div class="hab${on?" done":""}" data-hid="${h.id}">
     <button class="ck" role="checkbox" aria-checked="${on}" data-act="habit" aria-label="Đã làm ${esc(h.title)}"><span>${I("check")}</span></button>
-    <div class="nm"><div>${esc(h.title)}</div>${st>=2?`<div class="sub"><span>${st} ngày liền</span></div>`:""}</div>
+    <div class="nm"><div>${esc(h.title)}</div>${habSub(h,k,on,st)}</div>
     ${h.time?`<span class="tm">${esc(h.time)}</span>`:""}</div>`}).join("")}</div>`:""}
   ${gs.length?`<div class="grp">Mục tiêu hôm nay<span class="sp"></span><button class="linkbtn" data-act="tab" data-tab="goals">Xem</button></div><div class="card">${gs.map(g=>{const x=goalInfo(g);return `<div class="gmini" data-gid="${g.id}">
     <button class="ck" role="checkbox" aria-checked="${x.checkedToday}" data-act="gcheck" aria-label="Hôm nay đã làm cho mục tiêu ${esc(g.title)}"><span>${I("check")}</span></button>
@@ -612,7 +637,7 @@ function renderTomorrow(){
   let h=`<p class="sum">${WD[dOf(k).getDay()]}, ${dm(k)}${open.length?` · <strong>${open.length}</strong> việc`:""}</p>`;
   h+=open.length?`<div class="list" style="margin-top:12px">${open.map(x=>taskCard(x)).join("")}</div>`:empty("sun","Chưa có việc nào cho ngày mai. Ghi ra tối nay để sáng mai làm luôn.","Thêm việc ngày mai","addtomorrow");
   if(done.length)h+=`<div class="grp">Đã xong sớm</div><div class="list">${done.map(x=>taskCard(x)).join("")}</div>`;
-  if(hs.length)h+=`<div class="grp">Việc mỗi ngày, ngày mai vẫn có</div><div class="card" style="padding:12px 14px;font-size:14px;color:var(--text-2)">${hs.map(x=>esc(x.title)+(x.time?" ("+esc(x.time)+")":"")).join(" · ")}</div>`;
+  if(hs.length)h+=`<div class="grp">Thói quen ngày mai vẫn có</div><div class="card" style="padding:12px 14px;font-size:14px;color:var(--text-2)">${hs.map(x=>esc(x.title)+(x.time?" ("+esc(x.time)+")":"")).join(" · ")}</div>`;
   return h;
 }
 function renderUpcoming(){
@@ -916,10 +941,10 @@ function moveSheet(ts){
 
 /* ---------- việc mỗi ngày ---------- */
 function habitList(){
-  openSheet(`<div class="sh-top"><h2>Việc mỗi ngày</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
+  openSheet(`<div class="sh-top"><h2>Thói quen mỗi ngày</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
     <p class="ptext">Những việc lặp lại: uống thuốc, đọc sách, tập thể dục… Bấm vào một việc để sửa giờ, ngày hoặc đặt nhắc.</p>
     <div class="menu">${S.habits.map(h=>`<button class="btn2" data-h="${h.id}">${I("repeat")}<span style="flex:1;text-align:left">${esc(h.title)}</span><span style="color:var(--text-2);font-size:13px">${h.time?esc(h.time)+" · ":""}${daysText(h.days)}</span></button>`).join("")}
-    <button class="addstep" data-new>${I("plus")}Thêm việc mỗi ngày</button></div>`,root=>{
+    <button class="addstep" data-new>${I("plus")}Tạo thói quen mới</button></div>`,root=>{
     root.querySelector("[data-x]").addEventListener("click",closeSheet);
     root.querySelectorAll("[data-h]").forEach(b=>b.addEventListener("click",()=>habitSheet(findH(b.dataset.h))));
     root.querySelector("[data-new]").addEventListener("click",()=>habitSheet());
@@ -928,11 +953,20 @@ function habitList(){
 const daysText=ds=>{ds=ds||[];if(ds.length===7)return "mỗi ngày";if(ds.length===5&&!ds.includes(0)&&!ds.includes(6))return "T2 đến T6";return [1,2,3,4,5,6,0].filter(x=>ds.includes(x)).map(x=>WS[x]).join(", ")};
 function habitSheet(h){
   const isNew=!h,d={title:"",time:"",days:[0,1,2,3,4,5,6],...(h?JSON.parse(JSON.stringify(h)):{})};
-  openSheet(`<div class="sh-top"><h2>${isNew?"Thêm việc mỗi ngày":"Sửa việc mỗi ngày"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
-    <div class="lbl">Việc gì</div>
+  openSheet(`<div class="sh-top"><h2>${isNew?"Tạo thói quen mới":"Sửa thói quen"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
+    <div class="lbl">Thói quen gì</div>
     <input class="inp" id="hTitle" value="${esc(d.title)}" placeholder="Ví dụ: Uống thuốc huyết áp">
     <div class="errmsg" id="eH" hidden>Ghi tên việc trước đã.</div>
-    <div class="chips" style="margin-top:8px">${["Uống thuốc","Đọc sách","Tập thể dục","Uống đủ nước"].map(x=>`<button class="chip" data-sg="${x}">${x}</button>`).join("")}</div>
+    <div class="chips" style="margin-top:8px">${["Uống thuốc","Đọc sách","Tập thể dục","Uống đủ nước","Viết nhật ký","Đi ngủ trước 23h"].map(x=>`<button class="chip" data-sg="${x}">${x}</button>`).join("")}</div>
+    <div class="lbl">Mình muốn trở thành <small>(không bắt buộc)</small></div>
+    <input class="inp" id="hWho" value="${esc(d.who||"")}" placeholder="Ví dụ: người đọc sách, người khoẻ mạnh">
+    <div class="tip">Mỗi lần làm là một lá phiếu cho con người mình muốn trở thành.</div>
+    <div class="lbl">Làm ngay sau khi <small>(gắn vào việc quen thuộc)</small></div>
+    <input class="inp" id="hCue" value="${esc(d.cue||"")}" placeholder="Ví dụ: pha cà phê buổi sáng">
+    <div class="tip">"Sau khi [việc quen], mình sẽ [thói quen mới]." Gắn vào việc đang làm sẵn thì khó quên.</div>
+    <div class="lbl">Bản 2 phút khi bận <small>(không bắt buộc)</small></div>
+    <input class="inp" id="hMini" value="${esc(d.mini||"")}" placeholder="Ví dụ: đọc 1 trang, chống đẩy 5 cái">
+    <div class="tip">Ngày bận làm bản nhỏ này vẫn tính là đã làm. Quan trọng là không bỏ 2 ngày liền.</div>
     <div class="lbl">Giờ làm <small>(không bắt buộc)</small></div>
     <input class="inp" type="time" id="hTime" value="${esc(d.time)}">
     <div class="lbl">Những ngày nào</div>
@@ -944,9 +978,9 @@ function habitSheet(h){
     root.querySelector("[data-x]").addEventListener("click",closeSheet);
     root.querySelectorAll("[data-sg]").forEach(b=>b.addEventListener("click",()=>{$("#hTitle").value=b.dataset.sg;$("#hTitle").focus()}));
     $("#hDays").addEventListener("click",e=>{const b=e.target.closest("[data-wd]");if(!b)return;const x=+b.dataset.wd,i=d.days.indexOf(x);i>=0?d.days.splice(i,1):d.days.push(x);if(!d.days.length)d.days.push(x);b.setAttribute("aria-pressed",d.days.includes(x));root.querySelectorAll("[data-wd]").forEach(c=>c.setAttribute("aria-pressed",d.days.includes(+c.dataset.wd)))});
-    const collect=()=>{const title=$("#hTitle").value.trim();if(!title){$("#hTitle").classList.add("err");$("#eH").hidden=false;$("#hTitle").focus();return null}return {title,time:$("#hTime").value,days:[...d.days].sort()}};
+    const collect=()=>{const title=$("#hTitle").value.trim();if(!title){$("#hTitle").classList.add("err");$("#eH").hidden=false;$("#hTitle").focus();return null}return {title,time:$("#hTime").value,days:[...d.days].sort(),who:$("#hWho").value.trim(),cue:$("#hCue").value.trim(),mini:$("#hMini").value.trim()}};
     if($("#hIcs"))$("#hIcs").addEventListener("click",()=>{const o=collect();if(!o)return;if(!o.time){toast("Chọn giờ trước để đặt nhắc.");$("#hTime").focus();return}icsHabit(o)});
-    $("#hSave").addEventListener("click",()=>{const o=collect();if(!o)return;if(isNew)S.habits.push({id:uid(),done:[],createdAt:Date.now(),...o});else Object.assign(h,o);save();closeSheet();S.tab="today";render();toast(isNew?"Đã thêm vào Việc mỗi ngày":"Đã lưu")});
+    $("#hSave").addEventListener("click",()=>{const o=collect();if(!o)return;if(isNew)S.habits.push({id:uid(),done:[],createdAt:Date.now(),...o});else Object.assign(h,o);save();closeSheet();S.tab="today";render();toast(isNew?"Đã tạo thói quen mới":"Đã lưu")});
     if(!isNew)$("#hDel").addEventListener("click",()=>{const i=S.habits.indexOf(h);S.habits.splice(i,1);save();closeSheet();render();toast("Đã xoá "+h.title,()=>{S.habits.splice(i,0,h);save();render()})});
     if(isNew)setTimeout(()=>$("#hTitle").focus(),60);
   });
@@ -1050,7 +1084,7 @@ function moreSheet(){
   openSheet(`<div class="sh-top"><h2>${CLOUD?"Sao lưu":"Sao lưu và đồng bộ"}</h2><button class="iconbtn" data-x aria-label="Đóng">${I("x")}</button></div>
     <p class="ptext">${S.mode==="cloud"?"Sổ việc lưu trong Claude và tự đồng bộ giữa các máy. Muốn đưa việc từ app cũ trên điện thoại sang, bấm Nhập và chọn file sao lưu của app cũ.":"Mọi việc nằm ngay trên máy này. Thỉnh thoảng tạo một bản sao lưu, cất vào Tệp hoặc gửi Zalo cho mình. Đổi máy thì mở app trên máy mới rồi bấm Nhập."}</p>
     <div class="menu"><button class="btn2" id="mExp">${I("down")}${CLOUD?"Sao chép bản sao lưu":"Tạo bản sao lưu"}</button><button class="btn2" id="mImp">${I("up")}Nhập từ bản sao lưu</button>
-    <button class="btn2" id="mHab">${I("repeat")}Sửa việc mỗi ngày</button></div>
+    <button class="btn2" id="mHab">${I("repeat")}Sửa thói quen mỗi ngày</button></div>
     ${CLOUD?"":GH.token()?`<div class="lbl">${I("repeat")}Đồng bộ điện thoại và máy tính</div>
       <p class="ptext" style="margin:0 0 8px">Đang bật, qua GitHub.${+localStorage.getItem(LS+"-synced")?" Lần cuối: "+new Date(+localStorage.getItem(LS+"-synced")).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})+".":""}</p>
       <div class="acts"><button class="btn2" id="gSyncNow">${I("repeat")}Đồng bộ ngay</button><button class="btn2" id="gOff">Tắt đồng bộ</button></div>`
